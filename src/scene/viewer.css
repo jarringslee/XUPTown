@@ -1,0 +1,136 @@
+.viewer {
+  --ink: #193856;
+  --edge: clamp(14px, 2.2vw, 32px);
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ink);
+  background: #c2dce8;
+  user-select: none;
+}
+.viewer canvas { cursor: grab; touch-action: none; }
+.viewer canvas:active { cursor: grabbing; }
+.snapshot {
+  background: #fffff9;
+  padding: 12px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 20px 80px #213d5740;
+}
+.snapshot::backdrop { background: #10294373; }
+.snapshot img { display: block; max-width: 80vw; max-height: 69dvh; border-radius: 7px; }
+.snapshot form { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.snapshot :is(button, a) { border-radius: 8px; padding: 10px 14px; background: #e3f1f7; font-size: 14px; font-weight: 650; }
+.snapshot a { background: var(--ink); color: white; text-decoration: none; }
+.tools, .readouts > * {
+  border: 1px solid #ffffffc9;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #213d5717, 0 1px 3px #213d5721;
+  background: #fffff9f5;
+}
+.tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 2px;
+}
+.top-left, .top-right { top: max(var(--edge), env(safe-area-inset-top)); }
+.top-left { left: var(--edge); }
+.top-right { right: var(--edge); }
+.tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  background: transparent;
+  transition: background-color .15s;
+}
+.tools button:hover { background: #dfecf3; }
+.tools button[aria-pressed=true], .tools button[aria-expanded=true] { background: #e3f1f7; color: #166197; }
+.brand { font: 900 18px/1 ui-monospace, Consolas, monospace; letter-spacing: -1px; padding: 0 9px 0 2px; }
+.style-switch {
+  display: flex;
+  padding: 3px;
+  background: #e7eff4;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px #19385616;
+}
+.style-switch button {
+  width: 52px;
+  height: 34px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: #44627c;
+  white-space: nowrap;
+}
+.style-switch button[aria-pressed=true] {
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 1px 3px #19385630;
+}
+.presets {
+  bottom: max(26px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px;
+}
+.presets button[aria-pressed] { width: auto; padding: 0 19px; white-space: nowrap; }
+.presets button[aria-pressed=true] { background: var(--ink); color: white; }
+.rule { width: 1px; height: 22px; background: #c6d4df; margin: 0 4px; }
+.readouts {
+  position: absolute;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  right: var(--edge);
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 60px);
+  pointer-events: none;
+}
+.readouts > * { padding: 13px 17px; font-size: 13px; }
+.readouts output { font-variant-numeric: tabular-nums; }
+.instructions p { margin: 7px 0 0; }
+.instructions { pointer-events: auto; }
+.instructions label { display: flex; align-items: center; cursor: pointer; padding-top: 10px; }
+.instructions input { margin: 0 6px 0 0; accent-color: var(--ink); width: 16px; height: 16px; }
+.hint {
+  position: absolute;
+  left: var(--edge);
+  bottom: 44px;
+  margin: 0;
+  color: #2b485e;
+  text-shadow: 0 0 3px white, 0 0 6px white, 0 1px 3px white;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+@media (max-width: 900px), (pointer: coarse) { .hint { display: none; } }
+@media (max-width: 520px), (max-height: 470px) {
+  .viewer { --edge: 10px; }
+  .tools { gap: 0; padding: 4px; border-radius: 12px; }
+  .style-switch button { width: 48px; }
+  .brand { font-size: 16px; }
+  .presets { bottom: max(15px, env(safe-area-inset-bottom)); }
+  .presets button[aria-pressed] { padding: 0 12px; gap: 5px; font-size: 13px; }
+}
+@media (max-width: 460px) {
+  .brand { display: none; }
+}
+@media (max-width: 360px) {
+  .tools button { width: 36px; }
+  .style-switch button { width: 40px; }
+  .presets button[aria-pressed] { padding: 0 9px; }
+}
+@media (max-width: 315px) {
+  .top-right { top: calc(max(var(--edge), env(safe-area-inset-top)) + 56px); }
+  .readouts { top: calc(max(var(--edge), env(safe-area-inset-top)) + 112px); }
+  .presets button[aria-pressed] { padding: 0 6px; }
+}

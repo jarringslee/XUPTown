@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { PCFShadowMap } from 'three'
+import { SceneFrame } from './SceneFrame'
+import { CameraRig, type Request, type View } from './CameraRig'
+import { Site } from './Site'
+import './viewer.css'
+
+const views = [
+  ['overview', '斜俯视', 'M3 8 12 3l9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5'],
+  ['front', '正面', 'M2 6h20L12 2 2 6ZM5 9v8m5-8v8m4-8v8m5-8v8M4 18h16M2 21h20'],
+  ['west', '西侧', 'M3 8l9-5 9 5v11l-9 3-9-3V8Zm9 14V11L3 8m9 3 9-3M7 10v9'],
+] as const
+const paths = {
+  back: 'M20 12H4m7-7-7 7 7 7',
+  reset: 'M4 4v6h6M4 10a8.2 8.2 0 1 1 1.8 7.3',
+  tree: 'M12 2 5 11h3l-5 7h18l-5-7h3L12 2Zm0 16v4',
+  perf: 'M3 3v18h18M7 17v-5m5 5V6m5 11V9',
+  help: 'M9 9a3 3 0 1 1 4 2.83c-1 .4-1 .7-1 1.7M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
+  photo: 'M3 7h4l2-3h6l2 3h4v13H3V7Zm13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+}
+
+function Icon({ path }: { path: string }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+}
+
+function Performance({ report }: { report: (s: string) => void }) {
+  const sample = useRef({ start: 0, frames: 0 })
+  useFrame(({gl}) => {
+    const now = performance.now()
+    const s = sample.current
+    if (!s.start) { s.start = now; return }
+    s.frames++
+    const dt = now-s.start
+    if (dt < 650) return
+    const { calls, triangles } = gl.info.render
+    report(`${Math.round(s.frames*1000/dt)} FPS · ${calls} 次绘制 · ${triangles.toLocaleString()} 三角面`)
+    s.frames = 0
+    s.start = now
+  })
+  return null
+}
+
+function Preview({ png, filename, close }: { png: Blob; filename: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = dialog.current!
+    const url = URL.createObjectURL(png)
+    el.querySelector('img')!.src = url
+    el.querySelector('a')!.href = url
+    el.showModal()
+    return () => URL.revokeObjectURL(url)
+  }, [png])
+  return (
+    <dialog ref={dialog} aria-label="画面预览" className="snapshot" onClose={close}>
+      <img alt="当前机位的无界面场景预览" />
+      <form method="dialog">
+        <button>返回场景</button>
+        <a download={filename}>下载 PNG</a>
+      </form>
+    </dialog>
+  )
+}
+
+function ContextGuard() {
+  const canvas = useThree(s => s.gl.domElement)
+  const [lost, setLost] = useState(false)
+  useEffect(() => {
+    const fail = () => setLost(true)
+    canvas.addEventListener('webglcontextlost', fail)
+    return () => canvas.removeEventListener('webglcontextlost', fail)
+  }, [canvas])
+  if (lost) throw new Error('WebGL context lost')
+  return null
+}
+
+function onResize(callback: () => void) {
+  window.addEventListener('resize', callback)
+  return () => window.removeEventListener('resize', callback)
+}
+
+function economyRatio() {
+  return Math.min(1, Math.sqrt(850_000 / (innerWidth * innerHeight)))
+}
+
+export default function Viewer({ leave }: { leave: () => void }) {
+  const [request, setRequest] = useState<Request>({ view: 'front', sequence: 0 })
+  const [pixel, setPixel] = useState(true)
+  const [crisp, setCrisp] = useState(true)
+  const [trees, showTrees] = useState(true)
+  const [monitor, toggleMonitor] = useState(false)
+  const [stat, report] = useState('')
+  const [help, setHelp] = useState(false)
+  const [capture, setCapture] = useState<Blob | 'pending' | null>(null)
+  const [economy, setEconomy] = useState(false)
+  const ratio = useSyncExternalStore(onResize, economyRatio)
+
+  function go(view: View) {
+    setRequest(s => ({ view, sequence: s.sequence+1 }))
+  }
+  return (
+    <main className="viewer" aria-label="三维场景">
+      <Canvas flat shadows={{ type: PCFShadowMap }} dpr={economy ? ratio : [1, 1.75]}
+        gl={{ antialias: true, alpha: false }} frameloop={monitor ? 'always' : 'demand'}
+        fallback={<p className="unavailable">请使用支持 WebGL 2 的浏览器。</p>}>
+        <ContextGuard />
+        <CameraRig request={request} />
+        <Site trees={trees} pixel={pixel} />
+        {monitor && <Performance report={report} />}
+        <SceneFrame crisp={pixel && crisp} capture={capture === 'pending'} done={setCapture} />
+      </Canvas>
+      <header className="tools top-left">
+        <button onClick={leave} title="返回标题页" aria-label="返回标题页"><Icon path={paths.back}/></button>
+        <span className="brand">XUPTown</span>
+        <div className="style-switch" role="group" aria-label="场景风格">
+          <button aria-pressed={pixel} onClick={() => setPixel(true)}>像素</button>
+          <button aria-pressed={!pixel} onClick={() => setPixel(false)}>白模</button>
+        </div>
+      </header>
+      <div className="tools top-right">
+        <button aria-label="显示植被" title={trees ? '隐藏植被' : '显示植被'}
+          aria-pressed={trees} onClick={() => showTrees(!trees)}><Icon path={paths.tree}/></button>
+        <button aria-label="性能统计" title="性能统计" aria-pressed={monitor}
+          onClick={() => { toggleMonitor(!monitor); report('') }}><Icon path={paths.perf}/></button>
+        <button aria-label="保存画面" title="保存画面" onClick={() => setCapture('pending')}><Icon path={paths.photo}/></button>
+        <button aria-label="操作说明" title="操作说明" aria-expanded={help} onClick={() => setHelp(!help)}><Icon path={paths.help}/></button>
+      </div>
+      <div className="readouts">
+        {monitor && <output>{stat || '正在测量…'}</output>}
+        {help && (
+          <div className="instructions">
+            <strong>镜头操作</strong>
+            <p>左键平移 · 右键旋转 · 滚轮缩放</p>
+            <p>单指平移 · 双指缩放或旋转</p>
+            <p>方向键转动镜头或调整俯仰</p>
+            <p>点选机位可回到对应构图</p>
+            {pixel && <label><input type="checkbox" checked={crisp}
+              onChange={e => setCrisp(e.target.checked)} /> 轮廓像素化</label>}
+            <label><input type="checkbox" checked={economy}
+              onChange={e => setEconomy(e.target.checked)} /> 流畅模式（降低渲染分辨率）</label>
+          </div>
+        )}
+      </div>
+      <nav className="tools presets" aria-label="观察机位">
+        {views.map(([id, title, path]) =>
+          <button key={id} aria-pressed={request.view===id} onClick={() => go(id)}>
+            <Icon path={path}/>{title}
+          </button>
+        )}
+        <span className="rule" />
+        <button aria-label="复位" title="复位至初始视角" onClick={() => go('front')}><Icon path={paths.reset}/></button>
+      </nav>
+      <p className="hint">左键平移　右键旋转　滚轮缩放</p>
+      {capture instanceof Blob && <Preview png={capture} close={() => setCapture(null)}
+        filename={`xuptown-${pixel ? 'pixel' : 'white'}-${request.view}.png`} />}
+    </main>
+  )
+}

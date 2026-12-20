@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 18" shape-rendering="crispEdges">
+  <defs>
+    <g id="wing">
+      <path fill="#17345c" d="M6 2h7v1h3v1h3v10h-5v-1h-2v-2h-2V9H8V6H6z"/>
+      <path fill="#fffef0" d="M7 3h6v1h3v1h2v8h-4v-1h-1v-2h-2V8H9V6H8V5H7z"/>
+      <path fill="#98d4ed" d="M9 6h3v1h2v1h-3V7H9zm2 3h3v1h2v1h-3v-1h-2zm3 3h4v1h-4z"/>
+    </g>
+    <path id="star" d="M2 0h1v2h2v1H3v2H2V3H0V2h2z"/>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(56 0) scale(-1 1)"/>
+  <use href="#star" x="1" y="9" fill="#ffec72"/>
+  <use href="#star" x="50" y="7" fill="#fff09c"/>
+  <path fill="#fff" d="M9 15h1v1H9zm38-1h1v1h-1zM49 0h1v1h-1zM3 3h1v1H3z"/>
+  <path fill="#17345c" d="M17 1h22v16H17z"/>
+  <path fill="#ffcf83" d="M18 2h20v13H18z"/>
+  <path fill="#fff5d5" d="M18 3h20v11H18z"/>
+  <path fill="#e68f5c" d="M18 3h2v2h2v1h2v1h8V6h2V5h2V3h2v2h-1v1h-2v1h-2v1h-2v2h-6V8h-2V7h-2V6h-2V5h-1z"/>
+  <path fill="#fffef2" d="M18 2h20v1h-2v2h-2v1h-2v1h-8V6h-2V5h-2V3h-2z"/>
+  <path fill="#ffc579" d="M18 13h2v-1h2v-1h2v1h-2v1h-2v1h-2zm20 0h-2v-1h-2v-1h-2v1h2v1h2v1h2z"/>
+  <path fill="#ad3644" d="M24 7h1V6h2v1h2V6h2v1h1v3h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1z"/>
+  <path fill="#ff5750" d="M24 7h1V6h2v1h2V6h2v1h1v2h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1V9h-1z"/>
+  <path fill="#ffbba0" d="M25 7h2v1h-2z"/>
+</svg>

@@ -1,0 +1,110 @@
+body {
+  margin: 0;
+  background: #1482ec;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible { outline: 3px solid #2588e0; outline-offset: 3px; }
+.enter {
+  --line: #18375c;
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(11%, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: #fffada;
+  color: var(--line);
+  font-size: clamp(16px, 2.3vh, 21px);
+  font-weight: 850;
+  letter-spacing: .12em;
+  padding: .68em 1.45em .74em 1.7em;
+  box-shadow: inset 0 -5px #f3c470, inset 0 4px #fff,
+    0 -4px var(--line), 0 4px var(--line), -4px 0 var(--line), 4px 0 var(--line),
+    -4px 5px var(--line), 4px 5px var(--line), 0 9px var(--line), 0 13px #11294c4d;
+}
+.enter:hover { background: #ffe9a0; }
+.enter:active { transform: translateY(4px); }
+.notice {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 24px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  color: #18375c;
+  background: #ddedf4;
+}
+.notice button { background: #18375c; color: white; padding: 10px 24px; border-radius: 9px; }
+
+.cover {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.campus {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+}
+
+.title {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  width: min(76vw, 72vh, 760px);
+  width: min(76vw, 72dvh, 760px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+.letter,
+.wordmark {
+  display: block;
+  width: 100%;
+}
+
+.letter {
+  width: 40%;
+  margin: 0 auto 2%;
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .campus {
+    /* 长屏优先保留右侧的邮筒。 */
+    object-position: 92% center;
+  }
+
+  .title {
+    top: 30%;
+    width: 90vw;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter {
+    animation: float 3s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes float {
+  to {
+    transform: translateY(-7%);
+  }
+}
