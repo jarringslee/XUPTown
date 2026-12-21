@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { SceneFrame } from './SceneFrame'
 import { CameraRig, type Request, type View } from './CameraRig'
+import type { Environment } from './environment'
 import { Site } from './Site'
 import './viewer.css'
 
@@ -13,6 +14,10 @@ const views = [
 ] as const
 const paths = {
   back: 'M20 12H4m7-7-7 7 7 7',
+  day: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  night: 'M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11ZM17 3v5m-2.5-2.5h5',
+  clear: 'M2 18h20M5 21h11M3 14h18M6 14a6 6 0 0 1 12 0M12 2v2M3 6l1.5 1.5M21 6l-1.5 1.5',
+  rain: 'M6 14a4 4 0 0 1-.6-8 6.5 6.5 0 0 1 12.3 1A3.5 3.5 0 1 1 18 14ZM8 17l-1 3m6-3-1.5 4M18 17l-1 3',
   reset: 'M4 4v6h6M4 10a8.2 8.2 0 1 1 1.8 7.3',
   tree: 'M12 2 5 11h3l-5 7h18l-5-7h3L12 2Zm0 16v4',
   perf: 'M3 3v18h18M7 17v-5m5 5V6m5 11V9',
@@ -87,6 +92,7 @@ function economyRatio() {
 export default function Viewer({ leave }: { leave: () => void }) {
   const [request, setRequest] = useState<Request>({ view: 'front', sequence: 0 })
   const [pixel, setPixel] = useState(true)
+  const [environment, setEnvironment] = useState<Environment>({ time: 'day', weather: 'clear' })
   const [crisp, setCrisp] = useState(true)
   const [trees, showTrees] = useState(true)
   const [monitor, toggleMonitor] = useState(false)
@@ -100,13 +106,13 @@ export default function Viewer({ leave }: { leave: () => void }) {
     setRequest(s => ({ view, sequence: s.sequence+1 }))
   }
   return (
-    <main className="viewer" aria-label="三维场景">
+    <main className="viewer" data-time={pixel ? environment.time : undefined} aria-label="三维场景">
       <Canvas flat shadows={{ type: PCFShadowMap }} dpr={economy ? ratio : [1, 1.75]}
         gl={{ antialias: true, alpha: false }} frameloop={monitor ? 'always' : 'demand'}
         fallback={<p className="unavailable">请使用支持 WebGL 2 的浏览器。</p>}>
         <ContextGuard />
         <CameraRig request={request} />
-        <Site trees={trees} pixel={pixel} />
+        <Site trees={trees} pixel={pixel} environment={environment} economy={economy} paused={!!capture} />
         {monitor && <Performance report={report} />}
         <SceneFrame crisp={pixel && crisp} capture={capture === 'pending'} done={setCapture} />
       </Canvas>
@@ -118,6 +124,27 @@ export default function Viewer({ leave }: { leave: () => void }) {
           <button aria-pressed={!pixel} onClick={() => setPixel(false)}>白模</button>
         </div>
       </header>
+      {pixel && (
+        <div className="tools time-switch">
+          <div role="group" aria-label="时段">
+            {(['day', 'night'] as const).map(time => (
+              <button key={time} aria-pressed={environment.time === time}
+                onClick={() => setEnvironment(current => ({ ...current, time }))}>
+                <Icon path={paths[time]}/>{time === 'day' ? '白天' : '夜晚'}
+              </button>
+            ))}
+          </div>
+          <span className="rule" />
+          <div role="group" aria-label="天气">
+            {(['clear', 'rain'] as const).map(weather => (
+              <button key={weather} aria-pressed={environment.weather === weather}
+                onClick={() => setEnvironment(current => ({ ...current, weather }))}>
+                <Icon path={paths[weather]}/>{weather === 'clear' ? '晴' : '雨'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="tools top-right">
         <button aria-label="显示植被" title={trees ? '隐藏植被' : '显示植被'}
           aria-pressed={trees} onClick={() => showTrees(!trees)}><Icon path={paths.tree}/></button>
@@ -138,7 +165,7 @@ export default function Viewer({ leave }: { leave: () => void }) {
             {pixel && <label><input type="checkbox" checked={crisp}
               onChange={e => setCrisp(e.target.checked)} /> 轮廓像素化</label>}
             <label><input type="checkbox" checked={economy}
-              onChange={e => setEconomy(e.target.checked)} /> 流畅模式（降低渲染分辨率）</label>
+              onChange={e => setEconomy(e.target.checked)} /> 流畅模式（降低分辨率和雨量）</label>
           </div>
         )}
       </div>
@@ -153,7 +180,7 @@ export default function Viewer({ leave }: { leave: () => void }) {
       </nav>
       <p className="hint">左键平移　右键旋转　滚轮缩放</p>
       {capture instanceof Blob && <Preview png={capture} close={() => setCapture(null)}
-        filename={`xuptown-${pixel ? 'pixel' : 'white'}-${request.view}.png`} />}
+        filename={`xuptown-${pixel ? 'pixel' : 'white'}${pixel && environment.weather === 'rain' ? '-rain' : ''}${pixel && environment.time === 'night' ? '-night' : ''}-${request.view}.png`} />}
     </main>
   )
 }

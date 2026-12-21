@@ -3,6 +3,12 @@ import { useThree } from '@react-three/fiber'
 import { MeshLambertMaterial } from 'three'
 import { makePixelMaterial } from './pixelTiles'
 import { makePixelSky } from './pixelSky'
+import { makeNightSky } from './pixelNightSky'
+import { makeRainSky } from './pixelRainSky'
+import { makeRainCover } from './rainCover'
+import { Rain } from './Rain'
+import { lightingFor, type Environment } from './environment'
+import { LampHalos } from './LampHalos'
 import { ModelBuilder } from './model'
 import { mainBuilding } from './mainBuilding'
 import { grounds } from './grounds'
@@ -18,27 +24,40 @@ function assemble(pixel: boolean) {
   return b.finish()
 }
 
-export function Site({ trees, pixel }: { trees: boolean; pixel: boolean }) {
+export function Site({ trees, pixel, environment, economy, paused }: {
+  trees: boolean; pixel: boolean; environment: Environment; economy: boolean; paused: boolean
+}) {
+  const night = pixel && environment.time === 'night'
+  const rain = pixel && environment.weather === 'rain'
+  const light = lightingFor(environment, pixel)
   const { site, vegetation } = useMemo(() => assemble(pixel), [pixel])
   const aspect = useThree(s => s.size.width / Math.max(1, s.size.height))
-  const sky = useMemo(() => makePixelSky(aspect || 1), [aspect])
+  const sky = useMemo(() => {
+    if (rain) return makeRainSky(aspect || 1, night)
+    return night ? makeNightSky(aspect || 1) : makePixelSky(aspect || 1)
+  }, [aspect, night, rain])
   useEffect(() => () => sky.dispose(), [sky])
-  const day = useMemo(() => ({
+  const cover = useMemo(() => rain ? makeRainCover(site, trees ? vegetation : undefined) : null,
+    [rain, site, trees, vegetation])
+  useEffect(() => () => cover?.dispose(), [cover])
+  const materials = useMemo(() => ({
     ...makePixelMaterial(),
     white: new MeshLambertMaterial({ vertexColors: true }),
   }), [])
-  const material = pixel ? day.material : day.white
+  const material = pixel ? materials.material : materials.white
   const get = useThree(s => s.get)
   useLayoutEffect(() => {
-    const { gl } = get()
+    const { gl, invalidate } = get()
+    materials.setEnvironment(night, cover)
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
-  }, [get, trees, pixel])
+    invalidate()
+  }, [get, trees, pixel, materials, night, cover])
   useEffect(() => () => {
-    day.material.dispose()
-    day.atlas.dispose()
-    day.white.dispose()
-  }, [day])
+    materials.material.dispose()
+    materials.atlas.dispose()
+    materials.white.dispose()
+  }, [materials])
   useEffect(() => () => {
     site.dispose()
     vegetation.dispose()
@@ -47,8 +66,8 @@ export function Site({ trees, pixel }: { trees: boolean; pixel: boolean }) {
   return (
     <>
       {pixel ? <primitive object={sky} attach="background" /> : <color attach="background" args={['#c2dce8']} />}
-      <hemisphereLight args={pixel ? ['#c0e0ff', '#a6a0df', 1.85] : ['#e5f2ff', '#d2c8bb', 1.92]} />
-      <directionalLight position={[74, 112, -67]} color={pixel ? '#fff0cc' : '#fff2db'} intensity={pixel ? 3.6 : 2.18}
+      <hemisphereLight args={[light.sky, light.ground, light.ambient]} />
+      <directionalLight position={[74, 112, -67]} color={light.key} intensity={light.intensity}
         castShadow shadow-mapSize={[2048,2048]}
         shadow-camera-left={-112} shadow-camera-right={112}
         shadow-camera-top={112} shadow-camera-bottom={-112}
@@ -56,6 +75,8 @@ export function Site({ trees, pixel }: { trees: boolean; pixel: boolean }) {
         shadow-normalBias={0.07} shadow-bias={-0.00017} shadow-radius={2} />
       <mesh geometry={site} material={material} castShadow receiveShadow />
       <mesh geometry={vegetation} material={material} castShadow receiveShadow visible={trees} />
+      {night && <LampHalos />}
+      {cover && <Rain cover={cover} night={night} economy={economy} paused={paused} />}
     </>
   )
 }

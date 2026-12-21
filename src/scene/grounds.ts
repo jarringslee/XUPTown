@@ -1,8 +1,8 @@
 import type { ModelBuilder } from './model'
 import { floweringHedge, pixelTree } from './grove'
+import { lampHeight, pathLamps, treeBedCenters, walkY } from './layout'
 
 // 广场面为零。北面长道的三步高差和槽宽按 001、012 暂估。
-const walkY = -0.48
 const halfPath = 11.5
 const halfChannel = 1.6
 const plazaEdge = -12
@@ -64,26 +64,33 @@ function court(b: ModelBuilder) {
   b.slab('road', [
     [w, plazaEdge], [eastStart, plazaEdge], [eastStart, roadNorth], ...perimeter,
   ], bed, -0.12)
+  // 阶前铺装独立嵌入，避免菱纹随通用地砖重复到侧院和楼后。
+  const inlayEdge = 14
   b.slab('paving', [
-    [westEdge, plazaEdge], [eastStart, plazaEdge], ...edge,
+    [westEdge, plazaEdge], [-inlayEdge, plazaEdge], [-inlayEdge, 0],
+    [inlayEdge, 0], [inlayEdge, plazaEdge], [eastStart, plazaEdge], ...edge,
   ], -0.12, 0)
+  b.box(b.pixel ? 'plazaInlay' : 'paving', 0, -0.06, plazaEdge / 2, 2 * inlayEdge, 0.12, -plazaEdge)
   // 首段外缘与北侧草地共边，外圈草地从第一个转折处开始。
   b.slab('grass', [...outer.slice(1), [w, 0], ...perimeter.reverse()], -0.12, 0)
   const curb = 0.28
   b.slab('stone', [...edge, ...offsetRoad(edge, curb).reverse()], -0.12, 0.055)
   b.slab('stone', [...outer, ...offsetRoad(edge, roadWidth - curb).reverse()], -0.12, 0.055)
 
-  // 只画主要分格，避开大台阶底部和西北弧墙。积雪下的实际缝线待补拍。
+  // 原有分格止于装饰区两侧。
   for (let x = -64; x <= 16; x += 4) {
+    if (Math.abs(x) <= inlayEdge) continue
     b.box('seam', x, 0.007, -6, 0.065, 0.014, 11.8)
   }
   for (const z of [-10, -6, -2]) {
-    b.box('seam', (westEdge + eastStart) / 2, 0.012, z, eastStart - westEdge - 0.5, 0.024, 0.085)
+    for (const [left, right] of [[westEdge + 0.25, -inlayEdge], [inlayEdge, eastStart - 0.25]]) {
+      b.box('seam', (left + right) / 2, 0.012, z, right - left, 0.024, 0.085)
+    }
   }
 }
 
 function promenade(b: ModelBuilder) {
-  // 012 的中线是真实下沉的窄槽。保留跨槽石板，不推测水面和水流。
+  // 012 的中线是真实下沉的窄槽。仍不推测水面和水流。
   const width = halfPath - halfChannel
   const middle = halfChannel + width / 2
   const tread = 0.46
@@ -102,19 +109,25 @@ function promenade(b: ModelBuilder) {
       const top = walkY * (i + 1) / 3
       b.box('stone', x, (bed + top) / 2, plazaEdge - (i + 0.5) * tread, width, top - bed, tread)
     }
-    b.box('paving', x, (bed + walkY) / 2, (end + start) / 2, width, walkY - bed, start - end)
+    b.box(b.pixel ? 'walkInlay' : 'paving', x, (bed + walkY) / 2, (end + start) / 2,
+      width, walkY - bed, start - end)
     b.box('stone', side * (halfChannel + 0.1), walkY, (end + start) / 2, 0.2, 0.055, start - end)
-    for (let z = -16; z > -77; z -= 4) {
+    for (let z = -36; z > field.n; z -= 4) {
       b.box('seam', x, walkY + 0.01, z, width - 0.5, 0.02, 0.09)
     }
   }
 
   b.box('paving', 0, (bed + walkY) / 2, (end - 77) / 2, 2 * halfPath, walkY - bed, end + 77)
-  for (const x of [-1.14, -0.38, 0.38, 1.14]) {
-    for (const z of [-28.5, -26.5]) {
-      b.box('roof', x, -0.715, z, 0.38, 0.27, 0.42)
+  // 225545、225547 可见约四列四排。保持原跨槽位置和顶面高度，石块与底座分开。
+  const foot = bed + 0.07
+  const under = walkY - 0.1
+  for (let col = 0; col < 4; col++) {
+    const x = (col - 1.5) * 0.76
+    for (let row = 0; row < 4; row++) {
+      const z = -27.5 + (row - 1.5) * 0.88
+      b.box('roof', x, (foot + under) / 2, z, 0.38, under - foot, 0.42)
+      b.box('stone', x, walkY - 0.05, z, 0.62, 0.1, 0.66)
     }
-    b.box('stone', x, -0.53, -27.5, 0.62, 0.1, 3.4)
   }
   for (let z = -18; z > end; z -= 6) {
     b.box('roof', 0, -0.82, z, 3.18, 0.06, 0.17)
@@ -142,7 +155,7 @@ function lamp(b: ModelBuilder, x: number, z: number) {
   }
   for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
     b.panel('stone', x, z, x + dx * 0.8, z + dz * 0.8, walkY + 6.65, walkY + 6.8, 0.18)
-    b.box('trim', x + dx * 0.88, walkY + 6.87, z + dz * 0.88,
+    b.box(b.pixel ? 'lamp' : 'trim', x + dx * 0.88, lampHeight, z + dz * 0.88,
       dx ? 0.66 : 0.31, 0.16, dz ? 0.66 : 0.31)
   }
 }
@@ -160,13 +173,12 @@ function garden(b: ModelBuilder) {
   for (const side of [-1, 1]) {
     // 树池之间留横向通道，长椅朝向长道。
     const x = side * (halfPath + 1.65)
-    for (const z of [-29, -62]) {
+    for (const z of treeBedCenters) {
       b.box('stone', x, walkY + 0.16, z, 3.3, 0.32, 26)
       b.box('wall', x, walkY + 0.36, z, 3.46, 0.08, 26.16)
       b.box('grass', x, walkY + 0.42, z, 2.98, 0.04, 25.7)
       if (b.pixel) floweringHedge(b, x - side, walkY + 0.44, z, 24.9)
       else b.box('foliage', x - side, walkY + 0.75, z, 0.86, 0.62, 24.9)
-      lamp(b, side * 10.92, z + 4)
       for (const dz of [-7, 7]) {
         tree(b, x + side * 0.35, walkY + 0.44, z + dz, dz < 0 ? 1.12 : 0.85)
       }
@@ -209,4 +221,5 @@ export function grounds(b: ModelBuilder) {
   court(b)
   promenade(b)
   garden(b)
+  for (const { x, z } of pathLamps) lamp(b, x, z)
 }

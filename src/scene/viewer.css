@@ -38,7 +38,7 @@
   padding: 5px;
   gap: 2px;
 }
-.top-left, .top-right { top: max(var(--edge), env(safe-area-inset-top)); }
+.top-left, .top-right, .time-switch { top: max(var(--edge), env(safe-area-inset-top)); }
 .top-left { left: var(--edge); }
 .top-right { right: var(--edge); }
 .tools button {
@@ -77,6 +77,13 @@
   color: white;
   box-shadow: 0 1px 3px #19385630;
 }
+.time-switch { left: 50%; transform: translateX(-50%); }
+.time-switch > div { display: flex; gap: inherit; }
+.time-switch button { width: 74px; gap: 5px; white-space: nowrap; }
+.time-switch div:last-child button { width: 58px; }
+.time-switch button[aria-pressed=true] { background: var(--ink); color: white; }
+.time-switch div:first-child button[aria-pressed=true] svg { color: #ffda83; }
+.time-switch div:last-child button[aria-pressed=true] svg { color: #a6ecff; }
 .presets {
   bottom: max(26px, env(safe-area-inset-bottom));
   left: 50%;
@@ -88,6 +95,7 @@
 .rule { width: 1px; height: 22px; background: #c6d4df; margin: 0 4px; }
 .readouts {
   position: absolute;
+  z-index: 1;
   display: grid;
   justify-items: end;
   gap: 8px;
@@ -98,7 +106,7 @@
 .readouts > * { padding: 13px 17px; font-size: 13px; }
 .readouts output { font-variant-numeric: tabular-nums; }
 .instructions p { margin: 7px 0 0; }
-.instructions { pointer-events: auto; }
+.instructions { pointer-events: auto; max-height: calc(100dvh - 180px); overflow-y: auto; }
 .instructions label { display: flex; align-items: center; cursor: pointer; padding-top: 10px; }
 .instructions input { margin: 0 6px 0 0; accent-color: var(--ink); width: 16px; height: 16px; }
 .hint {
@@ -112,6 +120,24 @@
   font-weight: 600;
   pointer-events: none;
 }
+.viewer[data-time=night] {
+  --ink: #e0ebff;
+  & .tools, & .readouts > * {
+    background: #152644ed;
+    border-color: #96b5ea63;
+    box-shadow: 0 3px 13px #060e2452;
+  }
+  & .rule { background: #516284; }
+  & .hint { color: #f2f7ff; text-shadow: 0 1px 4px #0b1237; }
+  & .style-switch { background: #101d38; }
+  & .style-switch button { color: #b8c9e7; }
+  & .tools button:hover { background: #304a72; }
+  & .tools button:is([aria-pressed=true], [aria-expanded=true]) {
+    background: #354f79;
+    color: #f1f6ff;
+  }
+  & .time-switch div:first-child button[aria-pressed=true] { color: #ffe2a3; }
+}
 @media (max-width: 900px), (pointer: coarse) { .hint { display: none; } }
 @media (max-width: 520px), (max-height: 470px) {
   .viewer { --edge: 10px; }
@@ -121,16 +147,50 @@
   .presets { bottom: max(15px, env(safe-area-inset-bottom)); }
   .presets button[aria-pressed] { padding: 0 12px; gap: 5px; font-size: 13px; }
 }
-@media (max-width: 460px) {
+@media (max-width: 824px) {
   .brand { display: none; }
+}
+/* 横屏保留月亮与工具栏之间的空隙。窄屏先去掉重复的图标。 */
+@media (max-width: 1080px) {
+  .time-switch button { width: 64px; gap: 3px; font-size: 13px; }
+  .time-switch div:last-child button { width: 49px; }
+}
+@media (min-width: 651px) and (max-width: 960px) {
+  .time-switch { left: 48%; }
+}
+@media (min-width: 651px) and (max-width: 824px) and (min-aspect-ratio: 1/1) {
+  .time-switch { left: 46%; }
+  .time-switch div:first-child button { width: 48px; }
+  .time-switch div:first-child svg { display: none; }
+}
+@media (max-width: 650px) and (min-height: 471px), (max-width: 519px) {
+  .time-switch {
+    left: var(--edge);
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 58px);
+    transform: none;
+  }
+  .time-switch ~ .readouts { top: calc(max(var(--edge), env(safe-area-inset-top)) + 116px); }
+}
+@media (min-width: 520px) and (max-width: 650px) and (max-height: 470px) {
+  .top-right button { width: 34px; }
+  .time-switch { left: 48%; }
+  .time-switch button { width: 41px; }
+  .time-switch div:last-child button { width: 31px; }
+  .time-switch svg { display: none; }
+}
+@media (max-width: 519px) and (max-height: 470px) {
+  .top-right button { width: 32px; }
+  .time-switch { padding: 2px; }
+  .time-switch button { height: 34px; }
 }
 @media (max-width: 360px) {
   .tools button { width: 36px; }
   .style-switch button { width: 40px; }
+  .time-switch button { width: 61px; gap: 3px; }
   .presets button[aria-pressed] { padding: 0 9px; }
 }
 @media (max-width: 315px) {
-  .top-right { top: calc(max(var(--edge), env(safe-area-inset-top)) + 56px); }
-  .readouts { top: calc(max(var(--edge), env(safe-area-inset-top)) + 112px); }
+  .top-right button { width: 29px; }
+  .style-switch button { width: 35px; }
   .presets button[aria-pressed] { padding: 0 6px; }
 }

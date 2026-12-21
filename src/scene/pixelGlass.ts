@@ -45,6 +45,21 @@ export function skyGlass(x: number, y: number, variation: number) {
   return (r << 16) | (g << 8) | (c & 255)
 }
 
+// 阴云把晴日的高饱和天光压成灰蓝色。亮带跨越窗格，水痕沿单块玻璃下垂。
+export function rainGlass(x: number, y: number, noise: number) {
+  const pane = x >> 3
+  const ripple = 3 * Math.sin(x / 11) + 1.6 * Math.cos(x / 3.5)
+  const row = (y + 8) % 70
+  const line = row + ripple
+  const shade = Math.abs(x-128) / 10 + 2 * Math.sin(x/2) + noise % 5
+  const base = row < shade ? 0x345669 : line < 24 ? 0x749aab : line < 34 ? 0x9bbaca :
+    line < 40 ? 0xaac5d3 : line < 53 ? 0x7694ad : 0x577490
+  const streak = (x*13 + Math.floor(y/15)*5) % 23 === 0 && y%15 < 10
+  const variation = (pane*7 % 11 - 5) * 2
+  const delta = x%8 === 0 ? -24 : x%8 === 7 || streak ? 21 : noise%61 === 0 ? 36 : 0
+  return base + (variation + delta) * 0x010101
+}
+
 export function lobbyGlass(x: number, y: number) {
   const pane = x >> 3
   const indoor = (pane * 3 + 2) % 11
@@ -62,3 +77,57 @@ export function lobbyGlass(x: number, y: number) {
   if (band <= 6 || band > 22) return 0x244164
   return indoor < 6 ? 0x345e7e : 0x284b6e
 }
+
+// 从下往上的窗组。0 为暗窗，1 为远处余光，2 和 3 为不同亮度的阅览室。
+const rooms = [
+  '000210000100',
+  '010000000010',
+  '012203220011',
+  '000012003210',
+  '003100021000',
+  '001000000020',
+]
+const sills = [0, 33, 62, 102, 134, 164]
+
+function nightPane(x: number, y: number, noise: number, recessed: boolean) {
+  const pane = x >> 3
+  const floor = sills.findLastIndex(sill => y >= sill)
+  const row = y - sills[floor]
+  const room = Math.floor((pane + 2) / 3)
+  const lobby = recessed && floor === 1 && Math.abs(x - 128) < 72
+  const light = lobby ? 3 : Number(rooms[floor][room])
+  const lit = light > 0 && (!recessed || floor <= 1 || light === 3)
+  const edge = x % 8
+  if (edge === 0) return lit ? 0x624454 : 0x13264b
+  if (!lit) {
+    const leaves = 3 + 3 * Math.cos(x / 7) + 2 * Math.sin(x / 3) + noise % 4
+    if (row < leaves) return row < leaves - 3 ? 0x111d43 : 0x193463
+    const shine = (x + (y >> 1)) % 53
+    if (shine < 2 || edge === 7) return 0x4675a5
+    if (shine < 8) return 0x30578f
+    if (row === 11 && (x + room) % 21 < 7) return 0x5683b4
+    return row > 19 ? 0x1b305d : row > 11 ? 0x23427b : 0x284d81
+  }
+
+  // 灯管、窗下的桌面和书架剪影只占几格，远看仍以整间教室的冷暖为主。
+  const ceiling = lobby ? 18 : floor === 4 ? 21 : floor === 2 ? 32 : 24
+  const lamp = (x + 3 * room) % 16
+  if (row >= ceiling - 2 && row < ceiling && lamp > 2 && lamp < 14) return light === 1 ? 0xf6b789 : 0xfff8ce
+  if (row >= ceiling + 2) return row === ceiling + 2 ? 0x8e5350 : 0x583953
+  if (edge === 1) return 0xc4805d
+  if (lobby) {
+    if (row < 2 || row === 8) return 0xd08653
+    return row > 11 ? 0xffe4a1 : 0xffc568
+  }
+  const desk = Math.floor(ceiling * 0.34)
+  const books = (pane * 3 + room) % 6
+  if (row < desk + books && edge < 6) return row === desk + books - 1 ? 0xaf6762 : 0x694754
+  if (row < desk) return 0x945662
+  if (light === 1) return row > 15 ? 0xd18c67 : 0x9f6163
+  if (row < desk + 2) return 0xe38b54
+  if (light === 3) return row > 15 ? 0xffdaa0 : 0xffaf64
+  return row > 15 ? 0xf6ad65 : 0xe98652
+}
+
+export const nightGlass = (x: number, y: number, n: number) => nightPane(x, y, n, false)
+export const nightLobby = (x: number, y: number, n: number) => nightPane(x, y, n, true)

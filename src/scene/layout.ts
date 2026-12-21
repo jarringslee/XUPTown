@@ -27,3 +27,10 @@ export const plaza = {
 
 // 二楼外廊和西侧楼梯共用同一条接缝。
 export const westStair = { width: 5.2, topZ: main.back - 17 } as const
+
+// 灯头、地面光斑与灯晕共用同一组位置。
+export const walkY = -0.48
+export const lampHeight = walkY + 6.87
+export const treeBedCenters = [-29, -62] as const
+export const pathLamps = [-1, 1].flatMap(side =>
+  treeBedCenters.map(z => ({ x: side * 10.92, z: z + 4 })))

@@ -81,14 +81,23 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
     }
     event.preventDefault()
   }
+  // 只在镜头有变化时推进惯性。停稳后切换昼夜、保存图片等重绘不再移动镜头。
+  let moving = false
+  function onChange() {
+    moving = true
+    sync()
+  }
   window.addEventListener('keydown', keydown)
-  nav.addEventListener('change', sync)
+  nav.addEventListener('change', onChange)
   nav.update()
   return {
-    camera, resize, update: () => nav.update(),
+    camera, resize,
+    update() {
+      if (moving) moving = nav.update()
+    },
     dispose() {
       window.removeEventListener('keydown', keydown)
-      nav.removeEventListener('change', sync)
+      nav.removeEventListener('change', onChange)
       nav.dispose()
     },
   }
