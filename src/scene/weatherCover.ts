@@ -1,17 +1,18 @@
 import { type BufferGeometry, DataTexture, FloatType, NearestFilter, RedFormat } from 'three'
 
-// 沿雨丝方向投影到 y = 0。每个格子存下落途中首先碰到的表面高度。
+// 雨沿固定斜线投影，雪取垂直投影。每个格子记录下落途中首先碰到的表面高度。
 // 由实际场景三角形生成，外廊、挑檐和树冠不需要另写碰撞盒。
 export const drift = 0.17
 export const span = 192
 const density = 4
 const size = span * density
 
-export function makeRainCover(site: BufferGeometry, vegetation?: BufferGeometry) {
+export function makeWeatherCover(site: BufferGeometry, vegetation: BufferGeometry | undefined, snow: boolean) {
+  const slope = snow ? 0 : drift
   const heights = new Float32Array(size * size).fill(-1)
   function paint(geometry: BufferGeometry) {
     const pos = geometry.getAttribute('position')
-    const px = (i: number) => (pos.getX(i) + drift * pos.getY(i)) * density + size / 2 - 0.5
+    const px = (i: number) => (pos.getX(i) + slope * pos.getY(i)) * density + size / 2 - 0.5
     const pz = (i: number) => pos.getZ(i) * density + size / 2 - 0.5
     // ModelBuilder 为每个三角面独立写入三个顶点。对投影内的格心插值。
     for (let i = 0; i < pos.count; i += 3) {

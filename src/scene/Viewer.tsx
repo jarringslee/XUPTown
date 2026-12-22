@@ -11,13 +11,16 @@ const views = [
   ['overview', '斜俯视', 'M3 8 12 3l9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5'],
   ['front', '正面', 'M2 6h20L12 2 2 6ZM5 9v8m5-8v8m4-8v8m5-8v8M4 18h16M2 21h20'],
   ['west', '西侧', 'M3 8l9-5 9 5v11l-9 3-9-3V8Zm9 14V11L3 8m9 3 9-3M7 10v9'],
+  ['lake', '临湖', 'M4 12V5h16v7M8 6v5m4-5v5m4-5v5M2 15q2 2 5 0t5 0 5 0 5 0M2 20q2 2 5 0t5 0 5 0 5 0'],
 ] as const
+const weatherLabels = { clear: '晴', rain: '雨', snow: '雪' } as const
 const paths = {
   back: 'M20 12H4m7-7-7 7 7 7',
   day: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   night: 'M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11ZM17 3v5m-2.5-2.5h5',
   clear: 'M2 18h20M5 21h11M3 14h18M6 14a6 6 0 0 1 12 0M12 2v2M3 6l1.5 1.5M21 6l-1.5 1.5',
   rain: 'M6 14a4 4 0 0 1-.6-8 6.5 6.5 0 0 1 12.3 1A3.5 3.5 0 1 1 18 14ZM8 17l-1 3m6-3-1.5 4M18 17l-1 3',
+  snow: 'M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3.3 7l17.4 10M3.3 17 20.7 7M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1',
   reset: 'M4 4v6h6M4 10a8.2 8.2 0 1 1 1.8 7.3',
   tree: 'M12 2 5 11h3l-5 7h18l-5-7h3L12 2Zm0 16v4',
   perf: 'M3 3v18h18M7 17v-5m5 5V6m5 11V9',
@@ -106,7 +109,8 @@ export default function Viewer({ leave }: { leave: () => void }) {
     setRequest(s => ({ view, sequence: s.sequence+1 }))
   }
   return (
-    <main className="viewer" data-time={pixel ? environment.time : undefined} aria-label="三维场景">
+    <main className="viewer" data-time={pixel ? environment.time : undefined}
+      data-weather={pixel ? environment.weather : undefined} aria-label="三维场景">
       <Canvas flat shadows={{ type: PCFShadowMap }} dpr={economy ? ratio : [1, 1.75]}
         gl={{ antialias: true, alpha: false }} frameloop={monitor ? 'always' : 'demand'}
         fallback={<p className="unavailable">请使用支持 WebGL 2 的浏览器。</p>}>
@@ -136,10 +140,10 @@ export default function Viewer({ leave }: { leave: () => void }) {
           </div>
           <span className="rule" />
           <div role="group" aria-label="天气">
-            {(['clear', 'rain'] as const).map(weather => (
+            {(['clear', 'rain', 'snow'] as const).map(weather => (
               <button key={weather} aria-pressed={environment.weather === weather}
                 onClick={() => setEnvironment(current => ({ ...current, weather }))}>
-                <Icon path={paths[weather]}/>{weather === 'clear' ? '晴' : '雨'}
+                <Icon path={paths[weather]}/>{weatherLabels[weather]}
               </button>
             ))}
           </div>
@@ -165,7 +169,7 @@ export default function Viewer({ leave }: { leave: () => void }) {
             {pixel && <label><input type="checkbox" checked={crisp}
               onChange={e => setCrisp(e.target.checked)} /> 轮廓像素化</label>}
             <label><input type="checkbox" checked={economy}
-              onChange={e => setEconomy(e.target.checked)} /> 流畅模式（降低分辨率和雨量）</label>
+              onChange={e => setEconomy(e.target.checked)} /> 流畅模式（降低分辨率和雨雪密度）</label>
           </div>
         )}
       </div>
@@ -180,7 +184,7 @@ export default function Viewer({ leave }: { leave: () => void }) {
       </nav>
       <p className="hint">左键平移　右键旋转　滚轮缩放</p>
       {capture instanceof Blob && <Preview png={capture} close={() => setCapture(null)}
-        filename={`xuptown-${pixel ? 'pixel' : 'white'}${pixel && environment.weather === 'rain' ? '-rain' : ''}${pixel && environment.time === 'night' ? '-night' : ''}-${request.view}.png`} />}
+        filename={`xuptown-${pixel ? 'pixel' : 'white'}${pixel && environment.weather !== 'clear' ? '-' + environment.weather : ''}${pixel && environment.time === 'night' ? '-night' : ''}-${request.view}.png`} />}
     </main>
   )
 }

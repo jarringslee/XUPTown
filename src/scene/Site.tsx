@@ -5,8 +5,9 @@ import { makePixelMaterial } from './pixelTiles'
 import { makePixelSky } from './pixelSky'
 import { makeNightSky } from './pixelNightSky'
 import { makeRainSky } from './pixelRainSky'
-import { makeRainCover } from './rainCover'
-import { Rain } from './Rain'
+import { makeSnowSky } from './pixelSnowSky'
+import { makeWeatherCover } from './weatherCover'
+import { Precipitation } from './Precipitation'
 import { lightingFor, type Environment } from './environment'
 import { LampHalos } from './LampHalos'
 import { ModelBuilder } from './model'
@@ -29,16 +30,18 @@ export function Site({ trees, pixel, environment, economy, paused }: {
 }) {
   const night = pixel && environment.time === 'night'
   const rain = pixel && environment.weather === 'rain'
+  const snow = pixel && environment.weather === 'snow'
   const light = lightingFor(environment, pixel)
   const { site, vegetation } = useMemo(() => assemble(pixel), [pixel])
   const aspect = useThree(s => s.size.width / Math.max(1, s.size.height))
   const sky = useMemo(() => {
     if (rain) return makeRainSky(aspect || 1, night)
+    if (snow) return makeSnowSky(aspect || 1, night)
     return night ? makeNightSky(aspect || 1) : makePixelSky(aspect || 1)
-  }, [aspect, night, rain])
+  }, [aspect, night, rain, snow])
   useEffect(() => () => sky.dispose(), [sky])
-  const cover = useMemo(() => rain ? makeRainCover(site, trees ? vegetation : undefined) : null,
-    [rain, site, trees, vegetation])
+  const cover = useMemo(() => rain || snow ? makeWeatherCover(site, trees ? vegetation : undefined, snow) : null,
+    [rain, snow, site, trees, vegetation])
   useEffect(() => () => cover?.dispose(), [cover])
   const materials = useMemo(() => ({
     ...makePixelMaterial(),
@@ -48,11 +51,11 @@ export function Site({ trees, pixel, environment, economy, paused }: {
   const get = useThree(s => s.get)
   useLayoutEffect(() => {
     const { gl, invalidate } = get()
-    materials.setEnvironment(night, cover)
+    materials.setEnvironment(night, cover, snow)
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
     invalidate()
-  }, [get, trees, pixel, materials, night, cover])
+  }, [get, trees, pixel, materials, night, cover, snow])
   useEffect(() => () => {
     materials.material.dispose()
     materials.atlas.dispose()
@@ -76,7 +79,7 @@ export function Site({ trees, pixel, environment, economy, paused }: {
       <mesh geometry={site} material={material} castShadow receiveShadow />
       <mesh geometry={vegetation} material={material} castShadow receiveShadow visible={trees} />
       {night && <LampHalos />}
-      {cover && <Rain cover={cover} night={night} economy={economy} paused={paused} />}
+      {cover && <Precipitation cover={cover} night={night} snow={snow} economy={economy} paused={paused} />}
     </>
   )
 }

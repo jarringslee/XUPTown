@@ -60,6 +60,17 @@ export function rainGlass(x: number, y: number, noise: number) {
   return base + (variation + delta) * 0x010101
 }
 
+// 雪天玻璃映出浅色天光和带雪的树梢。保留竖向窗格，让主楼在低对比的天空前仍然清楚。
+export function snowGlass(x: number, y: number, noise: number) {
+  const row = (y + 8) % 70
+  const edge = 8 + 10 * ((x-128)/128)**2 + 3*Math.cos(x*0.18) + 2*Math.cos(x*0.52) + noise%4
+  const band = row + 2*Math.sin(x/23)
+  let c = band < 25 ? 0x96b4c9 : band < 34 ? 0xadc7d7 : band < 42 ? 0x96b4cc : band < 52 ? 0x819ebb : 0x6e8eaf
+  if (row < edge) c = row < edge - 3 ? 0x4a6882 : noise%4 ? 0x91afc2 : 0xd2e4ed
+  const tone = ((x>>3)*13 % 7 - 3) * 3 + (x%8 === 0 ? -23 : x%8 === 7 ? 11 : 0)
+  return c + tone * 0x010101
+}
+
 export function lobbyGlass(x: number, y: number) {
   const pane = x >> 3
   const indoor = (pane * 3 + 2) % 11

@@ -2,9 +2,10 @@ import {
   DataArrayTexture, MeshLambertMaterial, NearestFilter, NearestMipmapLinearFilter,
   RepeatWrapping, SRGBColorSpace, Vector3, type DataTexture,
 } from 'three'
-import { lobbyGlass, nightGlass, nightLobby, rainGlass, skyGlass } from './pixelGlass'
-import { drift, span } from './rainCover'
-import { lampHeight, main, pathLamps } from './layout'
+import { lobbyGlass, nightGlass, nightLobby, rainGlass, skyGlass, snowGlass } from './pixelGlass'
+import { snowGrain, snowShader } from './pixelSnow'
+import { drift, span } from './weatherCover'
+import { lakeArc, lampHeight, main, pathLamps } from './layout'
 
 const side = 256
 const density = 8
@@ -77,6 +78,7 @@ const tiles = {
   },
   trim,
   lamp: trim,
+  roofPanel: (x, y, n) => y%8 === 0 || x%16 === 0 ? 0x9baeb4 : n%7 ? 0xb1c3c6 : 0xbecdd0,
   roof: (x, y, n) => {
     if (x % 16 === 0 || y % 32 === 0) return 0x647e91
     if (x % 16 === 1 || y % 32 === 1) return 0xb3c8cd
@@ -103,6 +105,28 @@ const tiles = {
     const tufts = hash(x >> 1, y >> 1) % 11 + n % 5 + hash(x >> 3, y >> 3) % 7
     return tufts < 4 ? 0x61994b : tufts < 9 ? 0x7ab758 : tufts < 15 ? 0x87c05b : 0x9bc859
   },
+  // 木铺面三四个像素一块，板端交错。扶手沿用同一暖木色。
+  deck: (x, y, n) => {
+    const row = y >> 2
+    const u = (x + (row%4)*11) % 32
+    const block = hash((x + (row%4)*11) >> 5, row)
+    if (!u || y%4 === 0) return 0x86514a
+    if (y%4 === 1) return block%3 === 0 ? 0xe4a76e : 0xd99565
+    if (n%29 === 0) return 0x9f604b
+    return [0xc77c54,0xbd724c,0xd38c5c,0xbb7252][block%4]
+  },
+  lake: (x, y, n) => {
+    const u = x*Math.PI/128, v = y*Math.PI/128
+    const depth = Math.sin(2*u + 3*v) + 0.72*Math.sin(4*u - 5*v)
+    const ripple = hash(x, (y + hash(x,0)%8) >> 3)
+    if (ripple%49 === 0) return 0x8de2d9
+    if (ripple%11 === 0) return 0x51bfbd
+    if (n%12 === 0) return 0x3ca9b2
+    return depth > 0.95 ? 0x44b9b9 : depth > 0.05 ? 0x36b2b7 : depth > -1.1 ? 0x31a8b3 : 0x299eae
+  },
+  louver: (x, y) => x%12 === 0 ? 0xd8c3a3 : y%2 === 0 ? 0x776665 : 0xc8ae94,
+  grille: (x, y) => x%5 === 0 ? 0x693644 : y%17 === 0 ? 0xc16b52 : 0x974147,
+  sign: (x, y) => x%9 === 0 || y%8 === 0 ? 0x4085b4 : 0x2976ae,
   water: (x, y, n) => {
     const line = hash((x + 2 * y) >> 2, y) % 13
     return line === 0 ? 0xc1f6f1 : line < 3 ? 0x6ae0dd : n % 10 ? 0x36b7cc : 0x399aba
@@ -115,6 +139,8 @@ const tiles = {
   flowerPink: () => 0xff6a78,
   flowerWhite: () => 0xfff6d5,
   rainGlass,
+  snowGlass,
+  snowGrain,
   // 红色通道控制水洼轮廓，绿色和蓝色分别打散反光、添加短亮纹。
   wetness: (x, y, n) => {
     const u = x * Math.PI / 128, v = y * Math.PI / 128
@@ -136,7 +162,7 @@ export function makePixelMaterial() {
   let p = 0
   for (const name of names) {
     const paint: Paint = tiles[name]
-    const reflected = name === 'glass' ? 98 : name === 'rainGlass' ? 128
+    const reflected = name === 'glass' ? 98 : name === 'rainGlass' || name === 'snowGlass' ? 128
       : name === 'darkGlass' ? 50 : name.startsWith('night') ? 234 : 0
     for (let y = 0; y < side; y++) {
       for (let x = 0; x < side; x++) {
@@ -159,24 +185,28 @@ export function makePixelMaterial() {
   const material = new MeshLambertMaterial()
   const night = { value: false }
   const raining = { value: false }
+  const snowing = { value: false }
   const cover = { value: null as DataTexture | null }
   material.onBeforeCompile = shader => {
     shader.uniforms.tiles = { value: atlas }
     shader.uniforms.isNight = night
     shader.uniforms.isRaining = raining
-    shader.uniforms.rainCover = cover
+    shader.uniforms.isSnowing = snowing
+    shader.uniforms.weatherCover = cover
     shader.uniforms.lamps = { value: pathLamps.map(({ x, z }) => new Vector3(x, lampHeight, z)) }
-    // 四种环境共用纹理数组。vSite 是建模时的场地坐标。
+    // 六种环境共用纹理数组。vSite 是建模时的场地坐标。
     const shared = `
-      uniform bool isNight, isRaining;
+      uniform bool isNight, isRaining, isSnowing;
       varying vec3 vTile, vSite;
       varying float vUp;
+      varying vec2 vOutward;
     `
     shader.vertexShader = shared + 'attribute vec3 pixelUV;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
         vSite = position;
         vUp = normal.y;
+        vOutward = normal.xz;
         vTile = pixelUV;
         if (isNight) {
           if (pixelUV.z == ${layerIndex.glass}.0) {
@@ -185,12 +215,15 @@ export function makePixelMaterial() {
           if (pixelUV.z == ${layerIndex.darkGlass}.0) vTile.z = ${layerIndex.nightLobby}.0;
         } else if (isRaining && pixelUV.z == ${layerIndex.glass}.0) {
           vTile.z = ${layerIndex.rainGlass}.0;
+        } else if (isSnowing && pixelUV.z == ${layerIndex.glass}.0) {
+          vTile.z = ${layerIndex.snowGlass}.0;
         }
       `)
     shader.fragmentShader = shared + `
       uniform highp sampler2DArray tiles;
-      uniform highp sampler2D rainCover;
+      uniform highp sampler2D weatherCover;
       uniform vec3 lamps[${pathLamps.length}];
+      ${snowShader(layerIndex)}
 
       // 用场地坐标计算路灯和门厅的局部暖光，不给每扇窗添加实时光源。
       float spill(vec3 p) {
@@ -206,6 +239,9 @@ export function makePixelMaterial() {
         vec3 lobby = p - vec3(0.0, ${(main.landing + 1).toFixed(2)}, ${main.front.toFixed(2)});
         light += 0.94 * spill(lobby / vec3(14.0, 5.0, 13.0));
         light += 0.39 * spill((lobby - vec3(0., -3., -7.)) / vec3(12., 3., 8.));
+        light += 0.5 * spill((p-vec3(-52., 2.4, 43.)) / vec3(8., 4., 7.));
+        light += 0.4 * spill((p-vec3(22., 2., 62.)) / vec3(6., 4., 6.));
+        light += 0.5 * spill((p-vec3(34., 1.8, -7.)) / vec3(6., 4., 6.));
         return light;
       }
 
@@ -220,11 +256,35 @@ export function makePixelMaterial() {
         return 1.0 / (1.0 + across * across + along * along);
       }
 
+      // 用临湖窗带的高度和朝向估计反光，不额外渲染倒影场景。
+      vec3 lakeLight(vec3 color, vec3 eye) {
+        vec3 p = floor(vSite * ${density}.0) / ${density}.0;
+        vec3 ripple = texture(tiles, vec3(vTile.xy, ${layerIndex.wetness}.0)).rgb;
+        float x = ${lakeArc.x} - ${lakeArc.curvature} * pow(min(abs(p.z-${lakeArc.z}.),34.),2.0);
+        float distanceX = max(p.x - x, 0.);
+        float ray = distanceX / max(0.2, eye.x);
+        vec2 uv = vec2(p.z - ray*eye.z, p.y + ray*eye.y);
+        uv += vec2(ripple.g - 0.3,ripple.r - 0.27) * (isRaining ? 4. : 2.5);
+        float facade = smoothstep(0.1,0.7,eye.x) * (1.-smoothstep(8.,13.,uv.y))
+          * (1.-smoothstep(17.,24.,abs(uv.x-11.))) * smoothstep(0.,4.,distanceX);
+        float shade = 0.74 + 0.26 * smoothstep(1.5,9.,distanceX);
+        vec3 water = color*shade;
+        if (isSnowing || isRaining) water = mix(water,vec3(0.26,0.36,0.52)*water.g,0.37);
+        if (isNight) {
+          vec3 windows = texture(tiles,vec3(0.5+uv.x/32.,uv.y/32.,${layerIndex.nightGlass}.0)).rgb;
+          water = water * vec3(0.37,0.59,0.92) + windows * facade * (0.07 + 0.35*ripple.g);
+        } else {
+          water = mix(water,vec3(0.015,0.16,0.26),facade*(0.41-0.19*ripple.g));
+        }
+        float foam = ripple.b * (isRaining ? 0.31 : 0.17);
+        return water + vec3(0.49,0.88,1.) * foam * (isNight ? 0.22 : 1.);
+      }
+
       vec3 wetSurface(vec3 color, vec3 eye, bool roof) {
         vec3 p = vSite;
         vec2 uv = vec2(p.x + p.y * ${drift}, p.z) / ${span}.0 + 0.5;
         // 遮挡边缘有少量溅水，棚下和树下保留较暗的底色。
-        float exposed = 1.0 - smoothstep(0.15, 2.0, texture2D(rainCover, uv).r - p.y);
+        float exposed = 1.0 - smoothstep(0.15, 2.0, texture2D(weatherCover, uv).r - p.y);
         vec3 wetMask = texture(tiles, vec3(vTile.xy, ${layerIndex.wetness}.0)).rgb;
         float basin = texture(tiles, vec3(vTile.yx * vec2(0.43,-0.64), ${layerIndex.wetness}.0)).r;
         float water = smoothstep(0.23, 0.42, wetMask.r * 0.72 + basin * 0.36);
@@ -251,25 +311,44 @@ export function makePixelMaterial() {
     ` +
       shader.fragmentShader.replace('#include <map_fragment>', `
         vec4 texel = texture(tiles, vTile);
+        float snow = 0.;
+        if (isSnowing) {
+          float id = floor(vTile.z + 0.5);
+          vec3 grain = sqrt(texture(tiles, vec3(vTile.xy, ${layerIndex.snowGrain}.0)).rgb);
+          snow = snowLayer(id,grain);
+          if (id >= ${layerIndex.foliage}.0 && id <= ${layerIndex.flowerWhite}.0)
+            texel.rgb = mix(texel.rgb * vec3(0.18,0.39,0.50), vec3(0.025,0.079,0.10),0.38);
+          if (id == ${layerIndex.steps}.0 || id == ${layerIndex.cascade}.0)
+            texel.rgb *= vec3(0.52,0.57,0.66);
+          if (id == ${layerIndex.walkInlay}.0 || id == ${layerIndex.plazaInlay}.0 || id == ${layerIndex.paving}.0)
+            texel.rgb *= vec3(0.47,0.66,0.85);
+          texel.rgb = mix(texel.rgb, vec3(0.90,0.96,1.0) * (0.84 + grain.r * 0.24), snow);
+          texel.a *= 1.0-snow;
+          totalEmissiveRadiance += snow * (isNight ? vec3(0.065,0.096,0.16) : vec3(0.11,0.12,0.14));
+        }
         diffuseColor.rgb *= texel.rgb * (1.0 - texel.a);
         totalEmissiveRadiance += texel.rgb * texel.a;
         if (isNight) {
           vec3 p = floor(vSite * ${density}.0 + 0.5) / ${density}.0;
-          float warmth = warmLight(p);
+          float warmth = warmLight(p) * (1.0-0.18*snow);
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.49, 0.18) * warmth;
           if (abs(vTile.z - ${layerIndex.lamp}.0) < 0.5) {
             totalEmissiveRadiance += vec3(1.0, 0.82, 0.40);
           }
         }
       `).replace('#include <opaque_fragment>', `
-        if (isRaining) {
+        if (abs(vTile.z - ${layerIndex.lake}.0) < 0.5 && vUp > 0.9) {
+          vec3 eye = isOrthographic ? vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])
+            : normalize(cameraPosition-vSite);
+          outgoingLight = lakeLight(outgoingLight,eye);
+        } else if (isRaining) {
           float layer = floor(vTile.z + 0.5);
           vec3 eye = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])
             : normalize(cameraPosition - vSite);
           bool stone = layer == ${layerIndex.paving}.0 || layer == ${layerIndex.plazaInlay}.0
             || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0
             || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0
-            || layer == ${layerIndex.roof}.0 || layer == ${layerIndex.water}.0;
+            || layer == ${layerIndex.roof}.0 || layer == ${layerIndex.water}.0 || layer == ${layerIndex.deck}.0;
           if (vUp > 0.9 && stone) outgoingLight = wetSurface(outgoingLight, eye, layer == ${layerIndex.roof}.0);
           if (layer == ${layerIndex.grass}.0 || (layer >= ${layerIndex.foliage}.0 && layer <= ${layerIndex.leafSun}.0))
             outgoingLight *= vec3(0.62, 0.77, 0.91);
@@ -284,14 +363,17 @@ export function makePixelMaterial() {
           float haze = isOrthographic ? 0.035 : 0.125 * smoothstep(18.0, 143.0, length(vViewPosition));
           outgoingLight = mix(outgoingLight, isNight ? vec3(0.054,0.092,0.17) : vec3(0.57,0.74,0.85), haze);
         }
+        if (isSnowing)
+          outgoingLight = winterLight(outgoingLight, floor(vTile.z+0.5), length(vViewPosition), snow, texel.g);
         #include <opaque_fragment>
       `)
   }
   return {
     material, atlas,
-    setEnvironment(dark: boolean, map: DataTexture | null) {
+    setEnvironment(dark: boolean, map: DataTexture | null, snow: boolean) {
       night.value = dark
-      raining.value = !!map
+      raining.value = !!map && !snow
+      snowing.value = snow
       cover.value = map
     },
   }

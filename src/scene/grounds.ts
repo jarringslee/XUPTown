@@ -1,12 +1,12 @@
 import type { ModelBuilder } from './model'
-import { floweringHedge, pixelTree } from './grove'
-import { lampHeight, pathLamps, treeBedCenters, walkY } from './layout'
+import { floweringHedge, pixelTree, willow } from './grove'
+import { waterfront } from './waterfront'
+import { bank, field, groundBed as bed, inlet, lampHeight, pathLamps, treeBedCenters, walkY } from './layout'
 
 // 广场面为零。北面长道的三步高差和槽宽按 001、012 暂估。
 const halfPath = 11.5
 const halfChannel = 1.6
 const plazaEdge = -12
-const bed = -0.92
 
 type Point = [number, number]
 const roadWidth = 8
@@ -15,7 +15,6 @@ const westEdge = -70
 const eastStart = 18
 const northEdge = -17
 const roadNorth = northEdge - roadWidth
-const field = { w: -83, e: 79, n: -77, s: 89, cut: 3.5 }
 
 function plinth(b: ModelBuilder) {
   const outline = (inset: number): Point[] => {
@@ -51,31 +50,44 @@ function offsetRoad(edge: Point[], distance: number): Point[] {
 }
 
 function court(b: ModelBuilder) {
-  // 卫星图估计的内缘，自东北沿低楼外侧绕到南路和西路。
+  // 道路在馆东让出石岸和湖面。西侧、南侧沿用原来的道路宽度。
+  const { w, e, s, cut } = field
   const edge: Point[] = [
-    [eastStart, northEdge], [37, northEdge], [43, -16], [55, -8], [64, 3],
-    [68, 15], [69, 27], [67, 43], [55, 55], [46, 59.5], [43, 67],
-    [43, southEdge - 4], [39, southEdge], [westEdge + 4, southEdge],
+    [e, southEdge], [westEdge + 4, southEdge],
     [westEdge, southEdge - 4], [westEdge, 0],
   ]
   const outer = offsetRoad(edge, roadWidth)
-  const { w, e, s, cut } = field
-  const perimeter: Point[] = [[e, roadNorth], [e, s - cut], [e - cut, s], [w + cut, s], [w, s - cut]]
+  const perimeter: Point[] = [[e, s - cut], [e - cut, s], [w + cut, s], [w, s - cut]]
   b.slab('road', [
-    [w, plazaEdge], [eastStart, plazaEdge], [eastStart, roadNorth], ...perimeter,
+    [w, plazaEdge], [eastStart, plazaEdge], [eastStart, roadNorth], inlet[inlet.length - 1],
+    ...bank, ...perimeter,
   ], bed, -0.12)
   // 阶前铺装独立嵌入，避免菱纹随通用地砖重复到侧院和楼后。
   const inlayEdge = 14
+  const verge: Point[] = [[70, 49], [51, 62], [47, 69], [47, southEdge]]
   b.slab('paving', [
     [westEdge, plazaEdge], [-inlayEdge, plazaEdge], [-inlayEdge, 0],
-    [inlayEdge, 0], [inlayEdge, plazaEdge], [eastStart, plazaEdge], ...edge,
+    [inlayEdge, 0], [inlayEdge, plazaEdge], [eastStart, plazaEdge],
+    [eastStart, northEdge], ...bank.slice(0, 8), ...verge, ...edge.slice(1),
   ], -0.12, 0)
+  b.slab('grass', [...bank.slice(7), edge[0], ...verge.slice().reverse()], -0.12, 0)
   b.box(b.pixel ? 'plazaInlay' : 'paving', 0, -0.06, plazaEdge / 2, 2 * inlayEdge, 0.12, -plazaEdge)
-  // 首段外缘与北侧草地共边，外圈草地从第一个转折处开始。
-  b.slab('grass', [...outer.slice(1), [w, 0], ...perimeter.reverse()], -0.12, 0)
+  b.slab('grass', [...outer, [w, 0], ...perimeter.reverse()], -0.12, 0)
   const curb = 0.28
   b.slab('stone', [...edge, ...offsetRoad(edge, curb).reverse()], -0.12, 0.055)
   b.slab('stone', [...outer, ...offsetRoad(edge, roadWidth - curb).reverse()], -0.12, 0.055)
+  // 通信馆入口旁的铺地连到上木台的踏步，和车道分开。
+  b.box('paving', 30.5,-0.06,-21,25,0.12,8)
+  b.box('stone', 26.3,-0.04,northEdge,16.6,0.19,curb)
+  b.box('stone', 26,0.11,-21,14,0.22,5.8)
+  b.box('grass', 26,0.235,-21,13.6,0.05,5.4)
+  b.box('leaf', 26,0.56,-23.15,13.46,0.68,0.92)
+  willow(b,28,0.26,-21)
+  willow(b,45,walkY,-30.5)
+  willow(b,71,0,52.5)
+  for (const z of [-21.6,-18.8]) b.cylinder('wall',37,4.41,z,0.46,0.46,8.82,16)
+  for (const x of [68,79,88]) tree(b,x,walkY,-41.9,1.05)
+  waterfront(b)
 
   // 原有分格止于装饰区两侧。
   for (let x = -64; x <= 16; x += 4) {
@@ -166,7 +178,7 @@ function garden(b: ModelBuilder) {
     [w, n + cut], [w + cut, n], [-halfPath, n], [-halfPath, plazaEdge], [w, plazaEdge],
   ], bed, walkY)
   b.slab('grass', [
-    [halfPath, n], [e - cut, n], [e, n + cut], [e, roadNorth],
+    [halfPath, n], [e - cut, n], [e, n + cut], ...inlet,
     [eastStart, roadNorth], [eastStart, plazaEdge], [halfPath, plazaEdge],
   ], bed, walkY)
 
@@ -199,18 +211,40 @@ function garden(b: ModelBuilder) {
     else b.box('leaf', x, 0.55, -13.2, 10.9, 0.52, 0.7)
     tree(b, x, 0.29, -14.7, 0.82)
   }
-  for (const z of [26, 39, 52]) {
-    b.box('stone', -65, 0.09, z, 4, 0.18, 10)
-    b.box('grass', -65, 0.205, z, 3.6, 0.05, 9.6)
+  for (const z of [23, 34, 53]) {
+    b.box('stone', -65, 0.09, z, 4, 0.18, 8)
+    b.box('grass', -65, 0.205, z, 3.6, 0.05, 7.6)
     tree(b, -65, 0.23, z, 0.9)
   }
-  // 实拍 011 与卫星图可见南边沿路的树列。仅估计间距，保留路口。
+  for (const z of [39.2, 47.8]) {
+    b.box('stone',-62.8,0.12,z,10.7,0.24,1.4)
+    b.box('leaf',-62.8,0.54,z,10.4,0.65,1.21)
+  }
+  // 馆 001–003：花带靠长道一端留树，格栅门口保持开敞。
+  for (const x of [18.8,25.7]) {
+    b.box('stone', x,0.13,-10.2,6.71,0.26,6.2)
+    b.box('grass', x,0.27,-10.2,6.36,0.06,5.9)
+    b.box('leaf', x,0.56,-7.68,6.36,0.73,0.73)
+    if (x < 20) tree(b,x,0.3,-10.4,0.8)
+    else if (b.pixel) floweringHedge(b,x,0.3,-9.2,5.68,true)
+  }
+  // 馆 014–020：本侧树列在路缘以内，东南角给入口和停车带留空。
+  for (const x of [-46, -38, -27, -19, -9, 0, 8]) {
+    b.box('stone', x, 0.09, 73.8, 6.8, 0.18, 2.2)
+    b.box('grass', x, 0.19, 73.8, 6.45, 0.07, 1.86)
+    tree(b, x, 0.22, 73.8, 0.86 + Math.sin(x) * 0.12)
+  }
+  for (const [x, z] of [[42, 71], [50, 67], [59, 61], [68, 55], [81, 54], [88, 66], [78, 71]]) {
+    b.box('stone', x, 0.06, z, 2.1, 0.12, 2.1)
+    b.box('grass', x, 0.13, z, 1.8, 0.05, 1.8)
+    tree(b, x, 0.15, z, 0.92)
+  }
   for (const x of [-61, -51, -42, -33, -23, -13, 5, 15, 25, 34, 44]) {
     tree(b, x, 0, (southEdge + roadWidth + field.s) / 2, 1.1 + 0.18 * Math.cos(x))
   }
   for (const [x, z, size] of [
     [-71, -53, 1.18], [-65, -56, 0.81], [-49, -34, 1.04], [-42, -38, 0.74],
-    [-31, -63, 0.94], [38, -55, 1.19], [44, -53, 0.9], [59, -27, 0.85],
+    [-31, -63, 0.94], [38, -55, 1.19], [44, -53, 0.9], [56, -38, 0.85],
   ]) {
     tree(b, x, walkY, z, size)
   }

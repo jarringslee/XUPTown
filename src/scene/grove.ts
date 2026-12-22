@@ -53,6 +53,29 @@ export function pixelTree(b: ModelBuilder, x: number, y: number, z: number, size
   clump('leafSun', point(lean + 0.46, 7.21, -0.28), 1.8, 1.22)
 }
 
+// 馆 001 与湖 002：岸边的柳树。枝条下垂的长短由树的位置确定。
+export function willow(b: ModelBuilder, x: number, y: number, z: number) {
+  const rand = variation(x,z)
+  b.cylinder('bark',x,y+2.28,z,0.18,0.32,4.56,8)
+  b.crown('leaf',x,y+5.9,z,2.62,1.75,2.55,0)
+  for (let i=0;i<7;i++) {
+    const a = i*Math.PI*2/7
+    const dx = Math.cos(a), dz = Math.sin(a)
+    const h = y + 4.95 + rand()
+    const end = new Vector3(x+dx*2.23,h,z+dz*2.23)
+    branch(b,new Vector3(x,y+3.13,z),end,1.04)
+    b.crown('leaf',end.x,h,end.z,1.63,1.53,1.51,a)
+    if (!b.pixel) continue
+    b.crown('leafSun',end.x+0.2,h+0.71,end.z,1.34,0.88,1.4,a)
+    for (let j=-2;j<=2;j++) {
+      const length = 1.84 + rand()*2.27
+      const shift = rand()*0.57+0.5
+      b.box(j%2 ? 'leaf' : 'leafSun',end.x+dx*shift+dz*j*0.42,
+        h-length*0.5,end.z+dz*shift-dx*j*0.42,0.31,length,0.35)
+    }
+  }
+}
+
 // 长道两侧和广场西端沿各自的树池长边布置花带，给座椅一侧留出空间。
 export function floweringHedge(b: ModelBuilder, x: number, y: number, z: number,
   length: number, alongX = false) {

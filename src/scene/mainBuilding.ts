@@ -1,5 +1,6 @@
 import { facade, main, westStair } from './layout'
 import type { ModelBuilder } from './model'
+import { southFacade } from './southFacade'
 
 const { west, east, front, back, height, landing } = main
 const { bay, towerWest, towerEast, curtainWest } = facade
@@ -8,21 +9,27 @@ const grille = height - 5.5
 const upperWindow = grille + 1.94
 
 export function mainBuilding(b: ModelBuilder) {
-  // 北面留出幕墙和门框的进深。南、东两面没有完整实拍，先封闭体块。
+  // 楼上沿用原轮廓，首层西墙后退；大厅门洞再向里退一段。
   const center = (west + east) / 2
   const depth = back - front
-  b.box('wall', center, (height - 1) / 2, back - (depth - 0.6) / 2,
-    east - west, height - 1, depth - 0.6)
-  b.box('stone', center, 0.32, back - depth / 2 + 0.3, east - west + 0.14, 0.64, depth - 0.4)
-  b.box('wall', (west + curtainWest) / 2, height / 2 - 0.5, front + 0.3,
-    curtainWest - west, height - 1, 0.6)
-  b.box('wall', (curtainWest + towerWest) / 2, landing / 2, front + 0.3,
-    towerWest - curtainWest, landing, 0.6)
+  const beam = landing - 0.58
+  b.box('wall', center, (height - 1 + beam)/2, back - (depth - 0.6)/2,
+    east-west, height-1-beam, depth-0.6)
+  b.slab('wall', [
+    [west+1.36,front+0.7], [east,front+0.7], [east,back], [west,back],
+    [west,westStair.topZ], [west+1.36,westStair.topZ],
+    [west+1.36,47], [west+5,47], [west+5,40], [west+1.36,40],
+  ],0,beam)
+  b.box('wall', (west+curtainWest)/2, (height-1+beam)/2, front+0.3,
+    curtainWest-west, height-1-beam, 0.6)
+  b.box('wall', (curtainWest+towerWest)/2, (beam+landing)/2, front+0.3,
+    towerWest-curtainWest, landing-beam, 0.6)
 
   eastTower(b)
   entrance(b)
   curvedFront(b)
   westSide(b)
+  southFacade(b)
   roof(b)
 }
 
@@ -32,7 +39,9 @@ function eastTower(b: ModelBuilder) {
   const z = facade.towerFront
   const top = height + 4
   // 塔顶高出通长檐口，正面留一扇深窗，底部接入口平台。
-  b.box('wall', x, top / 2, z + 4.8, width, top, 9.6)
+  b.box('wall', x, (top + landing)/2, z + 4.8, width, top-landing, 9.6)
+  b.box('wall', x, landing/2, z+6.6, width, landing, 6)
+  b.box('darkGlass', x+1, 1.48, z+3.52, 3.8, 2.96, 0.18)
   b.box('stone', x, top + 0.12, z + 4.8, width + 0.12, 0.24, 9.72)
   b.box('roof', x, top + 0.26, z + 4.8, width - 0.6, 0.05, 9)
   b.box('shadow', x, top - 2.15, z - 0.06, 3.45, 1.82, 0.15)
@@ -100,10 +109,20 @@ function entrance(b: ModelBuilder) {
   b.box('stone', curtainWest, grille, z - 1.42, 0.24, 0.34, 3.16)
   b.box('trim', 0, grille + 0.08, z - 2.99, w + 1.2, 0.46, 0.37)
 
-  // 平台底下仍有一层，柱列和廊板由场地模块构建。
-  for (let mid = towerWest - bay / 2; mid > west; mid -= bay) {
-    b.box('darkGlass', mid, 1.94, z - 0.08, 4.65, 2.72, 0.22)
-    b.box('metal', mid, 1.94, z - 0.23, 0.14, 2.72, 0.15)
+  // 馆 004、005：栏板后是一排窄窗，台阶两侧有门洞，柱间可看到退墙。
+  for (let mid = towerWest - bay/2; mid >= west+3; mid -= bay) {
+    const door = mid === -18 || mid === -42 || mid === 12
+    if (door) {
+      b.box('darkGlass',mid,1.48,z+0.61,4.6,2.96,0.2)
+      for (const dx of [-1,0,1]) b.box('metal', mid+dx,1.4,z+0.44,0.1,2.8,0.14)
+      b.box('stone',mid,2.96,z+0.38,5.12,0.2,0.65)
+    } else {
+      for (const dx of [-1.68,0,1.68]) {
+        b.box('darkGlass',mid+dx,1.88,z+0.63,1.1,1.94,0.18)
+        b.box('trim',mid+dx,2.35,z+0.47,1.12,0.078,0.15)
+      }
+      b.box('stone',mid,0.77,z+0.44,4.84,0.15,0.57)
+    }
   }
 }
 
@@ -145,26 +164,25 @@ function curvedFront(b: ModelBuilder) {
   for (const y of [bottom + 1.1, bottom + 2.1, top - 1.95, top - 0.95]) {
     b.box('stone', end - 2.76, y, z - 0.49, 5.74, 0.2, 1.04)
   }
-  const span = (curtainWest - west) / 4
-  for (let i = 0; i < 4; i++) {
-    const x = curtainWest - (i + 0.5) * span
-    b.box('glass', x, upperWindow, z - 0.07, span - 1.8, 2.62, 0.21)
-    b.box('metal', x, upperWindow, z - 0.22, 0.13, 2.62, 0.14)
-    b.box('stone', x, upperWindow - 1.32, z - 0.23, span - 1.6, 0.19, 0.56)
-    b.box('stone', x - span / 2, height - 1.38, z - 1.23, 0.44, 0.82, 3.01)
+  // 西段顶层按馆 005 分为两组窄窗及一组宽窗。
+  for (const [x,span] of [[-20,7.6],[-29.1,7.3],[-41.5,12.65]]) {
+    b.box('glass', x, upperWindow, z - 0.07, span, 2.62, 0.21)
+    for (let u=1;u<span;u+=1.26) b.box('metal', x-span/2+u, upperWindow, z-0.22, 0.095,2.62,0.14)
+    b.box('stone', x, upperWindow-1.32, z-0.23, span+0.2,0.19,0.56)
+    b.box('stone', x-span/2-0.5, height-1.38,z-1.23,0.44,0.82,3.01)
   }
 }
 
 function westSide(b: ModelBuilder) {
   // 010、011：西南角大块实墙，跨层窗与侧阶沿西侧道路展开。
   const x = west
-  for (const z of [front + 8, back - 14, back - 8]) {
+  for (const z of [front+8, front+14, front+20, back-20, back-14, back-8]) {
     b.box('glass', x - 0.11, 10.42, z, 0.28, 12.42, 5.68)
     for (const frame of [-1.88, 0, 1.88]) {
       b.box('metal', x - 0.34, 10.42, z + frame, 0.10, 12.42, 0.10)
     }
     for (const y of [5.23, 9.5, 13.77]) {
-      b.box('darkGlass', x - 0.27, y, z, 0.15, 1.05, 5.68)
+      b.box(b.pixel ? 'spandrel' : 'darkGlass', x-0.27, y, z, 0.15, 0.83, 5.68)
     }
   }
   for (let i = 0; i < 8; i++) {
@@ -175,15 +193,43 @@ function westSide(b: ModelBuilder) {
   }
   b.box('stone', x - 0.26, grille - 0.16, (front + back) / 2, 0.65, 0.36, back - front - 8)
 
+  // 馆 011–013：竖缝墙和大屏的外框，南侧留出侧梯的窗口。
+  for (let i = 0; i < 5; i++) {
+    for (const y of [8.14,12.83]) b.box('darkGlass', x-0.06,y,36.45+i*1.05,0.2,3.91,0.29)
+  }
+  b.box('glass', x-0.09,10.6,44.65,0.27,11.9,5.83)
+  b.box('trim', x-0.46,10.79,44.65,0.65,5.49,5.71)
+  b.box('shadow', x-0.82,10.79,44.65,0.12,4.92,5.23)
+  b.box('stone', x-0.63,7.95,44.65,1.04,0.25,5.84)
+  for (const z of [17,22,27,32,37,49.5]) {
+    b.box('darkGlass',x+1.27,1.81,z,0.24,2.02,3.74)
+    for (const dz of [-0.68,0.68]) b.box('trim',x+1.11,1.81,z+dz,0.14,2.04,0.1)
+    b.box('stone',x+1.08,0.79,z,0.44,0.16,4)
+  }
+  b.box('darkGlass',x+4.88,1.64,43.5,0.28,3.28,6.95)
+  b.box('stone',x+3.17,3.55,43.5,3.68,0.2,7)
+  for (const z of [41.3,43.5,45.7]) b.box('metal',x+4.67,1.64,z,0.17,3.3,0.15)
+
   const { topZ: upper, width } = westStair
   const steps = 23
   const tread = 0.35
   const lower = upper + steps * tread
-  b.box('darkGlass', x - 0.09, landing + 1.61, upper - 2.6, 0.22, 3.22, 4.8)
+  b.box('darkGlass', x - 0.41, landing + 1.61, upper - 2.6, 0.22, 3.22, 4.8)
+  // 西侧梯板下面露出一排磨砂玻璃，斜边和梯侧使用同一坡度。
+  const apron = x-width
+  const raking = (z: number) => (lower-z)*landing/(lower-upper)-0.37
+  const start = upper+0.19, end = lower-1.52
+  b.extrude('glass', [
+    [start,0.24], [start,raking(start)], [end,raking(end)], [end,0.24],
+  ],apron-0.045,apron+0.05,'x')
+  for (let z=start;z<end;z+=1.25) {
+    const h = raking(z)-0.2
+    b.box('stone',apron-0.09,0.2+h/2,z,0.12,h,0.126)
+  }
   for (let i = 0; i < steps; i++) {
     const h = landing * (steps - i) / steps
     const z = upper + (i + 0.5) * tread
-    b.box('stone', x - width / 2, h / 2, z, width - 0.88, h, tread)
+    b.box(b.pixel ? 'steps' : 'stone', x - width / 2, h / 2, z, width - 0.88, h, tread)
   }
   for (const edge of [x - 0.22, x - width + 0.22]) {
     b.extrude('wall', [

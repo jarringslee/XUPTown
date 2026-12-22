@@ -3,16 +3,17 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 
-export type View = 'overview' | 'front' | 'west'
+export type View = 'overview' | 'front' | 'west' | 'lake'
 export type Request = { view: View; sequence: number }
 
 const poses = {
   overview: { target: [-6, 7, 12], offset: [-83, 102, -164], width: 162, height: 104, portrait: 113 },
   front: { target: [-2.6, 12.4, 36], offset: [3, -8.4, -93], width: 136, height: 76, portrait: 82 },
   west: { target: [-29, 8, 16], offset: [-124, 57, -101], width: 108, height: 70, portrait: 76 },
+  lake: { target: [45, 7, 19], offset: [145, 51, -44], width: 101, height: 56, portrait: 78 },
 }
 const lower = new Vector3(-66, 0, -58)
-const upper = new Vector3(54, 25, 68)
+const upper = new Vector3(80, 25, 79)
 
 function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void) {
   const pose = poses[view]

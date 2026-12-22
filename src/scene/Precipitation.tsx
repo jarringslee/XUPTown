@@ -1,23 +1,24 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { BufferAttribute, BufferGeometry, type DataTexture, ShaderMaterial, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, type DataTexture, ShaderMaterial, Vector3, type WebGLRenderer } from 'three'
 import { lampHeight, pathLamps } from './layout'
-import { drift, span } from './rainCover'
+import { drift, span } from './weatherCover'
+import { snowFragment, snowVertex } from './snowflakes'
 
-const count = 14800
-
-function makeDrops() {
-  // 每条线两端共用落点和起始相位。位移在顶点着色器中计算，逐帧只更新时间。
+function makeParticles(snow: boolean) {
+  // 一片雪一个点，一条雨丝两个点。位移由顶点着色器计算。
+  const vertices = snow ? 12800 : 14800 * 2
   let seed = 137
   function sample() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const data = new Float32Array(count * 6)
-  for (let i = 0; i < data.length; i += 6) {
-    data[i] = data[i+3] = sample()
-    data[i+1] = data[i+4] = sample()
-    data[i+2] = data[i+5] = sample()
+  const data = new Float32Array(vertices * 3)
+  for (let i = 0; i < data.length; i += snow ? 3 : 6) {
+    data[i] = sample()
+    data[i+1] = sample()
+    data[i+2] = sample()
+    if (!snow) data.copyWithin(i+3, i, i+3)
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(data, 3))
@@ -25,9 +26,10 @@ function makeDrops() {
     transparent: true, depthWrite: false,
     uniforms: {
       cover: { value: null }, seconds: { value: 0 }, night: { value: false },
+      viewportHeight: { value: 1 },
       lamps: { value: pathLamps.map(l => new Vector3(l.x, lampHeight, l.z)) },
     },
-    vertexShader: `
+    vertexShader: snow ? snowVertex : `
       uniform sampler2D cover;
       uniform float seconds;
       uniform bool night;
@@ -70,7 +72,7 @@ function makeDrops() {
         gl_Position = projectionMatrix * mv;
       }
     `,
-    fragmentShader: `
+    fragmentShader: snow ? snowFragment : `
       varying vec4 tint;
       void main() {
         gl_FragColor = tint;
@@ -83,7 +85,10 @@ function makeDrops() {
     configure(cover: DataTexture, night: boolean, economy: boolean) {
       material.uniforms.cover.value = cover
       material.uniforms.night.value = night
-      geometry.setDrawRange(0, economy ? count : count * 2)
+      geometry.setDrawRange(0, economy ? vertices / 2 : vertices)
+    },
+    setViewport(gl: WebGLRenderer) {
+      material.uniforms.viewportHeight.value = gl.getRenderTarget()?.height ?? gl.domElement.height
     },
     advance(dt: number) {
       material.uniforms.seconds.value += Math.min(dt, 0.1)
@@ -91,10 +96,10 @@ function makeDrops() {
   }
 }
 
-export function Rain({ cover, night, economy, paused }: {
-  cover: DataTexture; night: boolean; economy: boolean; paused: boolean
+export function Precipitation({ cover, night, snow, economy, paused }: {
+  cover: DataTexture; night: boolean; snow: boolean; economy: boolean; paused: boolean
 }) {
-  const drops = useMemo(() => makeDrops(), [])
+  const drops = useMemo(() => makeParticles(snow), [snow])
   const { geometry, material } = drops
   const invalidate = useThree(s => s.invalidate)
   useLayoutEffect(() => {
@@ -115,5 +120,6 @@ export function Rain({ cover, night, economy, paused }: {
     geometry.dispose()
     material.dispose()
   }, [geometry, material])
-  return <lineSegments geometry={geometry} material={material} frustumCulled={false} renderOrder={1} />
+  const props = { geometry, material, frustumCulled: false, renderOrder: 1 }
+  return snow ? <points {...props} onBeforeRender={drops.setViewport}/> : <lineSegments {...props} />
 }

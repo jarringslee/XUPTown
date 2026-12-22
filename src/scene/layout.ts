@@ -34,3 +34,21 @@ export const lampHeight = walkY + 6.87
 export const treeBedCenters = [-29, -62] as const
 export const pathLamps = [-1, 1].flatMap(side =>
   treeBedCenters.map(z => ({ x: side * 10.92, z: z + 4 })))
+
+// 东南档案馆入口和临湖场地的定位点。
+export const archive = { x: 12, width: 7.2, front: 68.6, entry: 62, end: 47 } as const
+export type PlanPoint = [number, number]
+// 馆 004：通信馆斜墙靠塔体一端和外廊楼板的相交位置。
+export const wingJoint = { x: 23.65, z: 11.8 }
+export const wingTip = { x: 38, z: -14 }
+export const lakeArc = { x: 61.9, z: 26, curvature: 0.013 }
+export const field = { w: -83, e: 92, n: -77, s: 89, cut: 3.5 }
+export const groundBed = -0.92
+export const lakeLevel = -0.77
+
+// 从大活侧往南绕到环湖木道。水边石墙和架空木台有各自的轮廓。
+export const inlet: PlanPoint[] = [[field.e, -36], [78, -38], [59, -34], [48, -29], [43, -25]]
+export const bank: PlanPoint[] = [
+  [43, -17], [53, -10], [60, -1], [64.8, 9], [66, 15],
+  [65, 26], [64, 37], [69, 43], [76, 47], [84, 49], [field.e, 49],
+]

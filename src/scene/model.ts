@@ -10,6 +10,7 @@ const palette = {
   wall: '#f4f1e9', trim: '#fffef9', stone: '#d7d9d7', roof: '#bdc9cf',
   glass: '#abc4d2', darkGlass: '#627f94', metal: '#8299a7', shadow: '#566b7b',
   paving: '#e8e5dd', seam: '#d2d1ca', road: '#becbd0', grass: '#cedacb', water: '#70aabe',
+  deck: '#cdbfb0', lake: '#90b6c3', louver: '#a7a9a5', grille: '#958e87', sign: '#8299a7',
   foliage: '#a2bdaf', leaf: '#bfd0b8', bark: '#968f83',
 }
 type Point = [number, number]

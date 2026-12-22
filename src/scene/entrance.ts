@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { ModelBuilder } from './model'
-import { facade, main, plaza, westStair } from './layout'
+import { facade, main, plaza, westStair, wingJoint, wingTip } from './layout'
 
 type Profile = [number, number][]
 
@@ -89,21 +89,56 @@ function pool(b: ModelBuilder) {
 }
 
 function arcade(b: ModelBuilder) {
-  const left = main.west - westStair.width, right = facade.towerEast
+  const left = main.west - westStair.width
   const z = plaza.landingFront
+  const right = wingJoint.x + (wingTip.x-wingJoint.x)*(wingJoint.z-z)/(wingJoint.z-wingTip.z)
   const h = main.landing
   const bottom = h-0.58
   const end = westStair.topZ
   // 一块 L 形楼板从正面绕过西北角，直达西侧楼梯的顶级。
   b.slab('stone', [
-    [left,z], [right,z], [right,facade.towerFront], [facade.towerWest,facade.towerFront],
-    [facade.towerWest,main.front], [main.west,main.front],
+    [left,z], [right,z], [wingJoint.x,wingJoint.z], [26,21], [main.east,21],
+    [main.east,main.front+0.7], [main.west,main.front+0.7],
     [main.west,end], [left,end],
   ], bottom, h)
   for (let x = facade.towerWest + facade.bay; x >= main.west; x -= facade.bay)
     b.box('wall', x, bottom/2, z+0.86, 0.82, bottom, 0.92)
-  for (let pos = end-1; pos > main.front; pos -= 6)
+  b.box('wall',right-1.54,bottom/2,z+0.86,0.88,bottom,0.92)
+  b.box('stone', (left+right)/2,bottom-0.16,z+0.86,right-left,0.34,0.72)
+  for (const pos of [15,21,27,33,39,48,51]) {
     b.box('wall', left+0.86, bottom/2, pos, 0.92, bottom, 0.82)
+    b.box('stone',left+3.1,bottom-0.14,pos,5.95,0.31,0.68)
+  }
+  b.box('stone',left+0.86,bottom-0.16,(main.front+end)/2,0.84,0.32,end-main.front)
+  // 馆 006、007：沿廊地面比西北转角略高。保留通去西侧的开口。
+  b.box('paving',left+3.25,0.14,31.97,6.55,0.28,40.06)
+  b.box('stone',left+3.25,0.07,11.74,6.55,0.14,0.4)
+  b.box('stone',left-0.23,0.068,31.97,0.4,0.136,40.06)
+  b.box('paving',main.west+3.15,0.14,43.5,3.7,0.28,7)
+  b.box('sign',left-0.08,h-0.16,28,0.25,1.2,11.7)
+  b.box('trim',left-0.14,h+0.46,28,0.28,0.09,11.87)
+  if (b.pixel) {
+    // 蓝色门头和宣传栏只用图案概括，避免把招牌原文烘进纹理。
+    for (let i=0;i<12;i++) {
+      b.box('trim',left-0.22,h-0.14,23.7+i*0.68,0.08,i%4 ? 0.37 : 0.48,0.42)
+    }
+    b.box('nosing',left-0.23,h-0.1,32.4,0.09,0.74,0.81)
+  }
+  for (const pos of [21,27,33]) {
+    b.box('metal',left-0.68,1.37,pos,0.17,1.72,3.71)
+    b.box('sign',left-0.79,1.37,pos,0.09,1.49,3.48)
+    for (const dz of [-1.53,1.53]) b.box('metal',left-0.68,0.38,pos+dz,0.12,0.76,0.12)
+    b.box('trim',left-0.82,2.31,pos,0.61,0.16,3.9)
+    if (b.pixel) {
+      b.box('wall',left-0.85,1.29,pos,0.075,1.16,3.21)
+      for (let i=0;i<4;i++) {
+        const dz = pos-1.16+i*0.77
+        b.box(i%2 ? 'grille' : 'sign',left-0.91,1.52,dz,0.06,0.38,0.62)
+        for (const y of [0.97,1.15]) b.box('stone',left-0.91,y,dz,0.06,0.094,0.64)
+      }
+    }
+  }
+  gallery(b, left, bottom)
 
   const outer = left+0.22
   const start = main.front
@@ -121,6 +156,35 @@ function arcade(b: ModelBuilder) {
     for (let x = a; x < c; x += 1.85)
       b.box('metal', x, h+0.8, z+0.17, 0.064, 0.42, 0.064)
     b.box('metal', center, h+1, z+0.17, c-a, 0.08, 0.085)
+  }
+}
+
+// 馆 006–009：廊内石阶、绿植吊顶与靠墙的矮凳给转角留出一条视线。
+function gallery(b: ModelBuilder, left: number, bottom: number) {
+  // 西北转角小墙上的色带和立柱画框，保持廊下的贯通空间。
+  b.panel('sign',-51.83,9.87,-54.2,12.24,1.03,1.32,0.12)
+  for (const x of [-36,-30,-24]) {
+    b.box('stone',x,0.22,11.98,4.43,0.44,0.94)
+    b.box('deck',x,0.48,11.98,4.54,0.1,1)
+  }
+  for (let i=0; i<4; i++) {
+    const z = 17.96+i*6
+    b.box('stone',left+5.84,0.47,z,0.95,0.39,4.55)
+    b.box('leaf',left+5.84,0.86,z,0.86,0.52,4.39)
+    b.box('deck',left+1.8,0.76,z,0.54,0.12,2.48)
+    b.box('deck',left+1.53,1.11,z,0.09,0.68,2.48)
+    for (const dz of [-0.93,0.93]) b.box('metal',left+1.8,0.49,z+dz,0.31,0.45,0.15)
+    if (!b.pixel) continue
+    for (let j=0; j<4; j++) {
+      const v = z-2.1+1.4*j
+      b.box('metal',left+2.78,bottom-0.22,v,4,0.072,0.075)
+      for (let k=0;k<7;k++) {
+        const h = 0.13 + ((k*31+j*13+i*7)%5)*0.045
+        b.box((k+j)%3 ? 'leaf' : 'foliage', left+1.2+k*0.5,bottom-0.21-h/2,v,h*2,h,0.32)
+      }
+    }
+    b.box('lamp',left+3.57,bottom-0.05,z,0.26,0.12,1.15)
+    b.box('grille',left+0.86,1.94,z+2.6,0.64,0.79,0.09)
   }
 }
 

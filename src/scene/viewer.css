@@ -138,32 +138,36 @@
   }
   & .time-switch div:first-child button[aria-pressed=true] { color: #ffe2a3; }
 }
-@media (max-width: 900px), (pointer: coarse) { .hint { display: none; } }
+@media (max-width: 1050px), (pointer: coarse) { .hint { display: none; } }
 @media (max-width: 520px), (max-height: 470px) {
   .viewer { --edge: 10px; }
   .tools { gap: 0; padding: 4px; border-radius: 12px; }
   .style-switch button { width: 48px; }
   .brand { font-size: 16px; }
   .presets { bottom: max(15px, env(safe-area-inset-bottom)); }
-  .presets button[aria-pressed] { padding: 0 12px; gap: 5px; font-size: 13px; }
+  .presets button[aria-pressed] { padding: 0 9px; gap: 5px; font-size: 13px; }
 }
-@media (max-width: 824px) {
+@media (max-width: 910px) {
   .brand { display: none; }
 }
 /* 横屏保留月亮与工具栏之间的空隙。窄屏先去掉重复的图标。 */
-@media (max-width: 1080px) {
+@media (max-width: 1220px) {
   .time-switch button { width: 64px; gap: 3px; font-size: 13px; }
   .time-switch div:last-child button { width: 49px; }
 }
-@media (min-width: 651px) and (max-width: 960px) {
+@media (min-width: 651px) and (max-width: 1100px) {
   .time-switch { left: 48%; }
 }
-@media (min-width: 651px) and (max-width: 824px) and (min-aspect-ratio: 1/1) {
-  .time-switch { left: 46%; }
+@media (min-width: 651px) and (max-width: 960px) {
   .time-switch div:first-child button { width: 48px; }
   .time-switch div:first-child svg { display: none; }
 }
-@media (max-width: 650px) and (min-height: 471px), (max-width: 519px) {
+@media (min-width: 651px) and (max-width: 810px) {
+  .time-switch { left: 47%; }
+  .time-switch div:last-child button { width: 33px; }
+  .time-switch div:last-child svg { display: none; }
+}
+@media (max-width: 650px) and (min-height: 471px), (max-width: 539px) {
   .time-switch {
     left: var(--edge);
     top: calc(max(var(--edge), env(safe-area-inset-top)) + 58px);
@@ -171,17 +175,20 @@
   }
   .time-switch ~ .readouts { top: calc(max(var(--edge), env(safe-area-inset-top)) + 116px); }
 }
-@media (min-width: 520px) and (max-width: 650px) and (max-height: 470px) {
+@media (min-width: 540px) and (max-width: 650px) and (max-height: 470px) {
   .top-right button { width: 34px; }
-  .time-switch { left: 48%; }
-  .time-switch button { width: 41px; }
-  .time-switch div:last-child button { width: 31px; }
+  .time-switch { left: 47.5%; }
+  .time-switch button { width: 38px; }
+  .time-switch div:last-child button { width: 28px; }
   .time-switch svg { display: none; }
 }
-@media (max-width: 519px) and (max-height: 470px) {
+@media (max-width: 539px) and (max-height: 470px) {
   .top-right button { width: 32px; }
   .time-switch { padding: 2px; }
   .time-switch button { height: 34px; }
+}
+@media (max-width: 400px) {
+  .presets button[aria-pressed] svg { display: none; }
 }
 @media (max-width: 360px) {
   .tools button { width: 36px; }
@@ -190,6 +197,8 @@
   .presets button[aria-pressed] { padding: 0 9px; }
 }
 @media (max-width: 315px) {
+  .time-switch div:first-child button { width: 48px; }
+  .time-switch div:first-child svg { display: none; }
   .top-right button { width: 29px; }
   .style-switch button { width: 35px; }
   .presets button[aria-pressed] { padding: 0 6px; }
