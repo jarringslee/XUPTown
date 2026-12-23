@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BufferAttribute, BufferGeometry, type DataTexture, ShaderMaterial, Vector3, type WebGLRenderer } from 'three'
-import { lampHeight, pathLamps } from './layout'
-import { drift, span } from './weatherCover'
+import { lampHeight, sceneLamps } from './layout'
+import { coverShader, drift, weatherArea } from './weatherCover'
 import { snowFragment, snowVertex } from './snowflakes'
 
 function makeParticles(snow: boolean) {
   // 一片雪一个点，一条雨丝两个点。位移由顶点着色器计算。
-  const vertices = snow ? 12800 : 14800 * 2
+  const count = 2*Math.round((snow ? 6400 : 7400) * weatherArea / (192*192))
+  const vertices = snow ? count : count * 2
   let seed = 137
   function sample() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -27,18 +28,20 @@ function makeParticles(snow: boolean) {
     uniforms: {
       cover: { value: null }, seconds: { value: 0 }, night: { value: false },
       viewportHeight: { value: 1 },
-      lamps: { value: pathLamps.map(l => new Vector3(l.x, lampHeight, l.z)) },
+      lamps: { value: sceneLamps.map(l => new Vector3(l.x, lampHeight, l.z)) },
     },
     vertexShader: snow ? snowVertex : `
       uniform sampler2D cover;
       uniform float seconds;
       uniform bool night;
-      uniform vec3 lamps[${pathLamps.length}];
+      uniform vec3 lamps[${sceneLamps.length}];
       varying vec4 tint;
+      ${coverShader}
       void main() {
         vec2 grid = vec2(textureSize(cover, 0));
-        vec2 hit = ((floor(position.xy * grid) + 0.5) / grid - 0.5) * ${span}.0;
-        float ground = texture2D(cover, hit / ${span}.0 + 0.5).r;
+        vec2 uv = (floor(position.xy * grid) + 0.5) / grid;
+        vec2 hit = coverMin + uv * coverSize;
+        float ground = texture2D(cover, uv).r;
         float speed = 12.0 + 6.0 * fract(position.z * 183.0);
         float weight = fract(position.z * 67.0);
         float end = float(gl_VertexID % 2);
@@ -59,11 +62,11 @@ function makeParticles(snow: boolean) {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float distanceFade = smoothstep(7.0, 23.0, -mv.z) * (1.0-smoothstep(47.0, 112.0, -mv.z));
         alpha *= isOrthographic ? mix(0.18, 0.75, smoothstep(1.0, 4.0, zoom)) : distanceFade;
-        alpha *= smoothstep(0.0, 12.0, ${(span * 0.5).toFixed(1)} - max(abs(hit.x), abs(hit.y)));
+        alpha *= edgeFade(hit);
         vec3 color = vec3(0.83, 0.95, 1.0);
         if (night) {
           float warmth = 0.0;
-          for (int i = 0; i < ${pathLamps.length}; i++)
+          for (int i = 0; i < ${sceneLamps.length}; i++)
             warmth += 1.0 - smoothstep(0.0, 7.0, distance(p, lamps[i]));
           color = mix(vec3(0.37, 0.62, 1.0), vec3(1.0, 0.75, 0.38), warmth);
           alpha *= 0.74 + warmth;

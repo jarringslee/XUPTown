@@ -1,5 +1,6 @@
 import type { ModelBuilder } from './model'
-import { archive, facade, lakeArc, main, wingJoint, wingTip, type PlanPoint } from './layout'
+import { archive, archiveBays, crossing, endBay, lakeArc, main, wingJoint, wingTip, type PlanPoint } from './layout'
+import { terraceCafe } from './terraceCafe'
 import type { Finish } from './pixelTiles'
 
 // 馆 022–025：五组凸窗、两头实墙。用一条母线求玻璃和窗下百叶的平行弧。
@@ -12,11 +13,14 @@ function arc(t: number, offset = 0): PlanPoint {
   const alongX = offset / Math.hypot(1, tangent)
   return [x + alongX, z + tangent * alongX]
 }
+// 顺着湖边绕回档案馆。墙体、女儿墙与屋面共用同一圈折点。
+const southOutline: PlanPoint[] = [endBay, ...archiveBays.slice().reverse()].flatMap(
+  ({ left, right, z }): PlanPoint[] => [[right,z], [left,z]],
+)
 const outline: PlanPoint[] = [
   [wingJoint.x, wingJoint.z], [wingTip.x, wingTip.z], [42, -13], [44, -11],
   ...Array.from({ length: bays * facets + 1 }, (_, i) => arc(i / (bays * facets))),
-  [60.3, 37], [58, 44], [56, 52], [archive.end, 52], [archive.end, archive.entry],
-  [26, archive.entry], [26, 25],
+  [60.3,37], ...southOutline, [archiveBays[0].left,25], [26,25],
 ]
 
 function lakeWindows(b: ModelBuilder) {
@@ -53,11 +57,6 @@ function lakeWindows(b: ModelBuilder) {
   }
   b.panel('darkGlass', 42.2,-12.92,43.42,-11.7,0.35,11.1,0.3)
   b.panel('wall', 43.7,-11.8,44.5,-10.95,0,12.3,0.83)
-  b.panel('wall', 57.8,44.5,60.45,36.8,0,11.8,0.38)
-  for (const x of [49.4, 53.4]) for (const y of [1.9,5.45,9.05]) {
-    b.box('glass', x,y,52.07,2.5,1.68,0.18)
-    b.box('trim', x,y-0.83,52.17,2.74,0.14,0.44)
-  }
 }
 
 export function eastWing(b: ModelBuilder) {
@@ -66,7 +65,7 @@ export function eastWing(b: ModelBuilder) {
   b.slab(b.pixel ? 'roof' : 'stone', outline, h, h+0.14)
   // 航拍 225547 能分辨屋面的几排浅色板和低基座，设备用途、行数暂估。
   for (const [z, start, end, depth] of [[0,35.5,47.5,3.2], [9,31,53,4.3],
-    [19,28,56,4.3], [29,29,56,4.3], [40,30,54,4.3], [49,30,51,3.2]]) {
+    [19,28,56,4.3], [29,29,56,4.3], [40,30,endBay.left-0.9,4.3], [49,30,archiveBays[2].right-0.9,3.2]]) {
     const w = end-start
     for (let x=start+0.5; x<end; x+=5) b.box('metal',x,h+0.29,z,0.27,0.35,depth-0.21)
     b.box(b.pixel ? 'roofPanel' : 'stone', start+w/2,h+0.51,z,w,0.22,depth)
@@ -79,16 +78,12 @@ export function eastWing(b: ModelBuilder) {
   lakeWindows(b)
   const [[ax,az], [bx,bz]] = outline
   const [joinX, joinZ] = outline[outline.length - 1]
-  // 馆 004：暗缝只留在两栋楼之间，平台桥下有柱间和一层退墙。
-  const link: PlanPoint[] = [
-    [main.east, az], [ax, az], [joinX, joinZ], [main.east, joinZ],
-  ]
-  b.slab('darkGlass', link, main.landing, 9.4)
-  b.panel('metal', facade.towerEast, az-0.08, ax, az-0.08, 6.6,6.74,0.2)
-  b.slab('stone', link, 9.4, 9.65)
+  // 馆 004：二楼的咖啡店仅占转角。平台下保留原有的柱间和退墙。
+  terraceCafe(b, [joinX, joinZ], h)
   b.box('wall', (main.east+joinX)/2, 1.98, joinZ-2.75, joinX-main.east, 3.96, 5.5)
   b.box('darkGlass', 22, 1.48, joinZ-5.55, 4.4, 2.92, 0.24)
-  b.slab('stone', [[main.east,joinZ], [joinX,joinZ], [joinX,59], [main.east,59]], 0,4.14)
+  b.slab('stone', [[main.east,joinZ], [archiveBays[0].left,joinZ],
+    [archiveBays[0].left,archive.entry], [main.east,archive.entry]], 0,4.14)
 
   const length = Math.hypot(bx-ax, bz-az)
   const ux = (bx-ax)/length, uz = (bz-az)/length
@@ -123,9 +118,9 @@ export function eastWing(b: ModelBuilder) {
   panel('trim', 0.575, 0.885, 2.86, 3.1, 0.5, 1.12)
   panel('grille', 0.57, 0.89, 2.64, 2.88, 1.01, 0.13)
   panel('sign', 0.71, 0.75, 6.86, 8.1, 0.77, 0.14)
-  panel('grille', 0.58, 0.88, 0, 0.24, 0.79, 1.66)
+  panel('grille', 0.58, 0.88, 0, crossing.rise+0.018, 0.79, 1.66)
   for (let i = 0; i <= 6; i++) {
     const d = 0.58 + i * 0.05
-    panel('trim', d, d + 0.003, 0, 2.86, 0.23, 0.22)
+    panel('trim', d, d + 0.003, crossing.rise, 2.86, 0.23, 0.22)
   }
 }

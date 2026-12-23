@@ -23,7 +23,21 @@ function branch(b: ModelBuilder, from: Vector3, to: Vector3, size: number) {
   }
 }
 
-export function pixelTree(b: ModelBuilder, x: number, y: number, z: number, size: number) {
+export function tree(b: ModelBuilder, x: number, y: number, z: number, size: number, whitewashed = false) {
+  if (b.pixel) {
+    if (whitewashed) b.cylinder('limewash',x,y+0.61,z,0.27*size,0.29*size,1.22,7)
+    return pixelTree(b, x, y, z, size)
+  }
+
+  // 树冠偏心组合，固定种子保证重进场景和机位对照时轮廓一致。
+  const seed = Math.round((x + 84) * 173 + z + 78)
+  const side = seed % 2 ? -1 : 1
+  b.cylinder('bark', x, y + 1.85 * size, z, 0.13 * size, 0.24 * size, 3.7 * size, 8)
+  b.crown('foliage', x, y + 4.6 * size, z, 2.65 * size, 2.35 * size, 2.5 * size, seed)
+  b.crown('leaf', x + side * 0.7 * size, y + 6.1 * size, z - 0.2, 2 * size, 1.95 * size, 2.03 * size, seed + 1)
+}
+
+function pixelTree(b: ModelBuilder, x: number, y: number, z: number, size: number) {
   const rand = variation(x, z)
   const angle = rand() * Math.PI * 2
   const point = (dx: number, dy: number, dz: number) =>
@@ -53,25 +67,66 @@ export function pixelTree(b: ModelBuilder, x: number, y: number, z: number, size
   clump('leafSun', point(lean + 0.46, 7.21, -0.28), 1.8, 1.22)
 }
 
+// 长道 007、013：林内树冠单独合批，雪天保留刷白的树干与两级分叉。
+export function groveTree(b: ModelBuilder, x: number, y: number, z: number, size: number) {
+  const rand = variation(x,z)
+  const point = (u: number,h: number,v: number) =>
+    new Vector3(x+u*size, y+h*size, z+v*size)
+  b.cylinder('bark', x,y+size*2.08,z,0.12*size,0.25*size,4.16*size,6)
+  if (b.pixel) b.cylinder('limewash',x,y+0.61,z,0.27*size,0.28*size,1.22,6)
+  const phase = rand()*Math.PI
+  const leader = point(0.48*Math.cos(phase),5.65,0.51*Math.sin(phase))
+  branch(b,point(0,3.82,0),leader,size*0.88)
+  branch(b,leader,point(-0.48,6.85+0.57*rand(),0.84),size*0.45)
+  branch(b,leader,point(0.72,6.43,-0.61),size*0.38)
+  for (let i=0; i<4; i++) {
+    const a = phase+i*Math.PI/2+rand()*0.42
+    const dx = Math.cos(a), dz = Math.sin(a)
+    const h = 4.5+rand()*0.85
+    const fork = point(dx*1.42,h-0.65,dz*1.42)
+    const tip = point(2.33*dx,h+0.52+rand()*0.55,2.33*dz)
+    branch(b,point(0,2.05+rand()*1.63,0),fork,size*0.78)
+    branch(b,fork,tip,size*0.48)
+    branch(b,tip,point(dx*2.61+dz*0.58,h+1.63,2.61*dz-dx*0.58),size*0.31)
+    branch(b,fork,point(dx-dz,h+1.65,dz+dx),size*0.43)
+    const p = point(dx*1.35,h,dz*1.35)
+    b.crown(i%2 ? 'foliage' : 'leaf',p.x,p.y,p.z,2.15*size,1.95*size,2.12*size,a,true)
+  }
+  b.crown('leaf',x,y+6.25*size,z,2.8*size,2*size,2.7*size,phase,true)
+  if (b.pixel) b.crown(rand()<0.64 ? 'leafSun' : 'leaf',
+    x+0.58*size,y+7.19*size,z-0.4*size,1.87*size,1.33*size,1.94*size,phase+1,true)
+}
+
 // 馆 001 与湖 002：岸边的柳树。枝条下垂的长短由树的位置确定。
-export function willow(b: ModelBuilder, x: number, y: number, z: number) {
+export function willow(b: ModelBuilder, x: number, y: number, z: number, deciduous = false) {
   const rand = variation(x,z)
   b.cylinder('bark',x,y+2.28,z,0.18,0.32,4.56,8)
-  b.crown('leaf',x,y+5.9,z,2.62,1.75,2.55,0)
+  b.crown('leaf',x,y+5.9,z,2.62,1.75,2.55,0,deciduous)
+  if (deciduous && b.pixel) b.cylinder('limewash',x,y+0.56,z,0.304,0.33,1.12,8)
   for (let i=0;i<7;i++) {
     const a = i*Math.PI*2/7
     const dx = Math.cos(a), dz = Math.sin(a)
     const h = y + 4.95 + rand()
     const end = new Vector3(x+dx*2.23,h,z+dz*2.23)
     branch(b,new Vector3(x,y+3.13,z),end,1.04)
-    b.crown('leaf',end.x,h,end.z,1.63,1.53,1.51,a)
+    b.crown('leaf',end.x,h,end.z,1.63,1.53,1.51,a,deciduous)
     if (!b.pixel) continue
-    b.crown('leafSun',end.x+0.2,h+0.71,end.z,1.34,0.88,1.4,a)
+    if (deciduous) {
+      const fork = new Vector3(end.x+0.48*dx,h+0.47,end.z+0.48*dz)
+      branch(b,end,fork,0.54)
+      for (const s of [-1,1]) {
+        const tip = new Vector3(fork.x+dx*0.57+s*dz*0.42,h-0.64,fork.z+dz*0.57-s*dx*0.42)
+        branch(b,fork,tip,0.36)
+        const drop = 0.92+0.66*Math.cos(a+s)
+        b.box('bark',tip.x,tip.y-drop/2,tip.z,0.044,drop,0.044)
+      }
+    }
+    b.crown('leafSun',end.x+0.2,h+0.71,end.z,1.34,0.88,1.4,a,deciduous)
     for (let j=-2;j<=2;j++) {
       const length = 1.84 + rand()*2.27
       const shift = rand()*0.57+0.5
       b.box(j%2 ? 'leaf' : 'leafSun',end.x+dx*shift+dz*j*0.42,
-        h-length*0.5,end.z+dz*shift-dx*j*0.42,0.31,length,0.35)
+        h-length*0.5,end.z+dz*shift-dx*j*0.42,0.31,length,0.35,0,deciduous)
     }
   }
 }

@@ -139,7 +139,7 @@
   & .time-switch div:first-child button[aria-pressed=true] { color: #ffe2a3; }
 }
 @media (max-width: 1050px), (pointer: coarse) { .hint { display: none; } }
-@media (max-width: 520px), (max-height: 470px) {
+@media (max-width: 640px), (max-height: 470px) {
   .viewer { --edge: 10px; }
   .tools { gap: 0; padding: 4px; border-radius: 12px; }
   .style-switch button { width: 48px; }
@@ -187,19 +187,25 @@
   .time-switch { padding: 2px; }
   .time-switch button { height: 34px; }
 }
-@media (max-width: 400px) {
+@media (max-width: 870px) {
+  .presets button[aria-pressed] { padding: 0 9px; gap: 5px; }
+}
+@media (max-width: 611px) {
   .presets button[aria-pressed] svg { display: none; }
+}
+@media (max-width: 407px) {
+  .presets button[aria-pressed] { padding: 0 6px; }
 }
 @media (max-width: 360px) {
   .tools button { width: 36px; }
   .style-switch button { width: 40px; }
   .time-switch button { width: 61px; gap: 3px; }
-  .presets button[aria-pressed] { padding: 0 9px; }
+  .presets button[aria-pressed] { padding: 0 4px; }
 }
 @media (max-width: 315px) {
   .time-switch div:first-child button { width: 48px; }
   .time-switch div:first-child svg { display: none; }
   .top-right button { width: 29px; }
   .style-switch button { width: 35px; }
-  .presets button[aria-pressed] { padding: 0 6px; }
+  .presets button[aria-pressed] { padding: 0 3px; font-size: 12px; }
 }

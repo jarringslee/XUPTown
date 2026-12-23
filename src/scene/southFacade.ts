@@ -1,4 +1,4 @@
-import { archive, main } from './layout'
+import { archive, archiveBays, endBay, main } from './layout'
 import type { ModelBuilder } from './model'
 
 // 馆 014–016。西段的外凸玻璃与中段檐下格架分开，树后只延续可见的窗带。
@@ -48,11 +48,18 @@ function rearWindows(b: ModelBuilder) {
   for (const y of [6.7,8.1,11.57,13.02]) b.box('stone', left-0.4,y,z+0.43,5.3,0.21,1.05)
 }
 
-// 馆 017–020。塔、门洞和四片高窗分别有自己的墙脚，入口在凹角深处。
+// 馆 017。门在塔楼东面，向西凹入，南侧再退一个小开间。
 function archiveCorner(b: ModelBuilder) {
-  const { x, width, front, entry, end } = archive
+  const { x, width, front, entry } = archive
   const right = x + width
-  b.box('wall', x+width/2,12.6,front-4.4,width,25.2,10.4)
+  const lintel = 3.28, doorX = right-1.72, doorZ = entry+1.95
+  const south = front+0.8
+  b.box('wall',x+width/2,(lintel+25.2)/2,(entry+south)/2,width,25.2-lintel,south-entry)
+  b.slab('wall', [
+    [x,entry], [doorX,entry], [doorX,entry+3.9], [right,entry+3.9],
+    [right,front-2.2], [right-1.35,front-2.2], [right-1.35,front-0.52],
+    [right,front-0.52], [right,south], [x,south],
+  ],0,lintel)
   b.box('stone', x+width/2,25.28,front-4.4,width+0.24,0.22,10.63)
   b.box('darkGlass', x+3.65,15.3,front+0.84,1.26,18.1,0.18)
   for (const xx of [x+2.13,x+5.22]) b.box('wall', xx,12.4,front+1.23,1.8,24.8,0.97)
@@ -61,32 +68,75 @@ function archiveCorner(b: ModelBuilder) {
     b.box('glass', main.east+0.08,13.43,z,0.22,12.81,5.57)
     for (const h of [8.2,12.3,16.42]) b.box('metal',main.east+0.2,h,z,0.17,0.5,5.6)
   }
-  const span = (end-26)/4
-  b.box('darkGlass', (26+right)/2,1.76,59.14,26-right,3.52,0.32)
-  b.box('wall', (26+right)/2,4.26,60.62,26-right,1.61,3.84)
-  b.box('trim', (26+right)/2,3.46,62.55,26-right,0.16,0.3)
-  if (b.pixel) for (const xx of [21.27,22.6,23.93]) {
-    b.box('nosing', xx,4.18,62.59,0.61,0.51,0.12)
+  b.box('darkGlass',doorX+0.07,1.77,doorZ,0.16,2.97,3.54)
+  for (const dz of [-1.75,-0.94,0,0.94,1.75]) b.box('metal',doorX+0.18,1.76,doorZ+dz,0.12,2.99,0.09)
+  for (const dz of [-0.12,0.12]) b.box('trim',doorX+0.28,1.47,doorZ+dz,0.09,0.66,0.06)
+  b.box('metal',doorX+0.18,2.65,doorZ,0.15,0.1,3.6)
+  b.box('stone',right-0.64,0.15,doorZ,2.16,0.3,3.83)
+  b.box('stone',right+0.64,0.075,doorZ,0.4,0.15,3.83)
+  b.box('wall',right+0.58,lintel+0.83,doorZ,1.18,1.66,4.22)
+  b.box('trim',right+0.59,lintel,doorZ,1.21,0.1,4.28)
+  if (b.pixel) for (const offset of [-0.82,0,0.82]) {
+    b.box('deck',right+1.23,4.12,doorZ+offset,0.14,0.43,0.41)
   }
-  b.box('stone', (26+right)/2,0.12,61,26-right,0.24,4.6)
-  for (const xx of [right+0.45,25.56]) b.box('wall',xx,1.8,62,0.8,3.6,0.86)
-  for (let i = 0; i < 4; i++) {
-    const cx = 26 + (i+0.5)*span
-    b.box('glass',cx,5.62,entry+0.1,span-0.32,10.13,0.24)
-    for (const y of [3.46,7.03]) b.box('louver',cx,y,entry+0.28,span-0.32,0.74,0.2)
-    for (const y of [1.82,5.21,8.84]) b.box('metal',cx,y,entry+0.28,span-0.33,0.072,0.16)
-    for (const d of [-1.24,0,1.24]) b.box('trim',cx+d,5.6,entry+0.28,0.064,10.1,0.14)
-    b.box('wall',cx-span/2,6.09,entry+0.39,0.55,12.18,1.22)
-    b.box('stone',cx,0.32,entry+0.32,span,0.64,0.8)
+  // 门南的指示牌、通高窄窗及两侧突出的墙垛，留出底层小凹口。
+  b.box('sign',right+0.06,1.66,front-3.55,0.16,1.15,1.92)
+  b.box('trim',right+0.16,1.66,front-3.7,0.08,0.19,1.26)
+  b.box('darkGlass',right-1.26,1.63,front-1.36,0.19,3,1.6)
+  b.box('darkGlass',right+0.07,13.36,front-1.36,0.18,20.2,1.29)
+  for (const y of [4.7,8.35,12.3,16.3,20.3]) b.box('stone',right+0.14,y,front-1.36,0.28,0.22,1.3)
+  for (const z of [front-2.48,front-0.24]) b.box('wall',right+0.19,12.38,z,0.48,24.76,0.56)
+  for (const z of [60.58,63.65,66.74]) {
+    b.cylinder('stone',21.18,0.065,z,0.17,0.26,0.13,10)
+    b.crown('stone',21.18,0.37,z,0.37,0.37,0.37,0)
   }
-  for (let i=0;i<6;i++) {
-    b.box('trim', 25.1+3.74*i,0.012,67,0.09,0.024,5.5)
-    b.box('metal', 26.97+3.74*i,0.083,65,1.5,0.16,0.2)
+}
+
+// 馆 018、020。四面玻璃都朝南，由东端的突出墙垛转入下一段实墙。
+function steppedWindows(b: ModelBuilder) {
+  const frame = b.pixel ? 'frame' : 'metal'
+  for (const {left,right,z} of archiveBays) {
+    const cx = (left+right)/2, span = right-left-0.78
+    b.box('glass',cx,5.61,z+0.08,span,10.12,0.2)
+    b.box('louver',cx,0.43,z+0.15,span,0.72,0.32)
+    for (const y of [3.46,7.12]) b.box('louver',cx,y,z+0.21,span,0.79,0.2)
+    for (const y of [1.85,2.48,4.48,5.28,6.1,8.46,9.37]) {
+      b.box(frame,cx,y,z+0.2,span,0.072,0.11)
+    }
+    for (let i=1;i<6;i++) {
+      b.box('stone',left+0.39+i*span/6,5.61,z+0.25,0.064,10.15,0.14)
+    }
+    b.box('stone',cx,10.65,z+0.19,span,0.14,0.46)
+    b.box('wall',right-0.24,6.12,z+0.36,0.62,12.24,1.14)
+    b.box('trim',right-0.24,12.26,z+0.36,0.68,0.12,1.22)
+    // 车位随各段墙脚后退，西端给档案馆留出通道。
+    const spaces = left === archiveBays[0].left ? 1 : 2
+    for (let i=0; i<=spaces; i++) {
+      const x = cx+2.65-i*2.65
+      b.box('trim',x,0.013,z+3.86,0.09,0.026,5.38)
+      if (i<spaces) b.box('metal',x-1.325,0.085,z+1.65,1.43,0.17,0.21)
+    }
   }
-  for (const xx of [19,24]) b.cylinder('stone',xx,0.29,66,0.31,0.34,0.58,8)
+
+  // 馆 021、022。最东一段换成三层成组窗，临湖的端墙越过窗面再收头。
+  const {left,right,z} = endBay
+  for (const y of [1.88,5.42,8.96]) {
+    for (const [cx,span] of [[left+1.82,1.72],[right-3.64,4.13]]) {
+      b.box('darkGlass',cx,y,z+0.07,span,1.89,0.18)
+      b.box('trim',cx,y-0.98,z+0.18,span+0.24,0.16,0.46)
+      b.box('stone',cx,y+0.98,z+0.17,span+0.24,0.15,0.38)
+      b.box('stone',cx,y+0.1,z+0.2,span,0.08,0.11)
+      for (const dx of [-span/2,span/2]) b.box('wall',cx+dx,y,z+0.18,0.17,2.07,0.42)
+      b.box('stone',cx,y,z+0.2,0.09,1.91,0.13)
+    }
+  }
+  const tip: [number,number] = [right+1.61,z+4.36]
+  b.panel('wall',right-0.06,z-0.15,...tip,0,12.26,0.49)
+  b.panel('trim',right-0.06,z-0.15,...tip,12.26,12.39,0.54)
 }
 
 export function southFacade(b: ModelBuilder) {
   rearWindows(b)
   archiveCorner(b)
+  steppedWindows(b)
 }

@@ -1,5 +1,4 @@
-import { main } from './layout'
-import { span } from './weatherCover'
+import { avenue, groveStart, main } from './layout'
 import type { Finish } from './pixelTiles'
 
 // 脚印只作气氛参考。每行预先定位，避免生成纹理时为每个像素重复计算脚步轨迹。
@@ -37,7 +36,7 @@ export function snowShader(layer: Record<Finish, number>) {
       vec3 p = vSite;
       // 垂直面的采样点向内收半格，避免从挑檐外沿误取下方广场的高度。
       vec2 inset = abs(vUp) < 0.01 ? vOutward * 0.13 : vec2(0.);
-      float top = texture2D(weatherCover, (p.xz-inset) / ${span}.0 + 0.5).r;
+      float top = texture2D(weatherCover, coverUV(p.xz-inset)).r;
       float above = top - p.y;
       bool plant = id >= ${layer.foliage}.0 && id <= ${layer.flowerWhite}.0;
       if (plant) {
@@ -49,12 +48,15 @@ export function snowShader(layer: Record<Finish, number>) {
           id == ${layer.lamp}.0 || id == ${layer.bark}.0) return 0.;
       // 树下仍有薄雪。建筑遮住的外廊和檐下保留原色。
       bool lawn = id == ${layer.grass}.0;
-      bool path = id == ${layer.walkInlay}.0 || id == ${layer.plazaInlay}.0 || id == ${layer.paving}.0;
+      bool path = id == ${layer.walkInlay}.0 || id == ${layer.plazaInlay}.0 ||
+        id == ${layer.fanInlay}.0 || id == ${layer.hallBrick}.0 || id == ${layer.bankBrick}.0 ||
+        id == ${layer.paving}.0 || id == ${layer.brickWalk}.0;
       bool stairs = id == ${layer.steps}.0 || id == ${layer.cascade}.0;
       float visible = 1. - smoothstep(0.20, 0.48, above);
       if (vUp < 0.5) {
         if (id == ${layer.nosing}.0) return 0.95;
-        if (id == ${layer.trim}.0 || id == ${layer.stone}.0 || stairs || id == ${layer.wall}.0) {
+        if (id == ${layer.trim}.0 || id == ${layer.stone}.0 || stairs ||
+            id == ${layer.wall}.0 || id == ${layer.hallWall}.0) {
           float edge = (stairs ? 0.055 : 0.148) + 0.105 * (grain.r - 0.5);
           return step(0.,above) * (1.0 - smoothstep(edge,edge+0.025,above));
         }
@@ -62,10 +64,25 @@ export function snowShader(layer: Record<Finish, number>) {
       }
       if (lawn) return 0.82 + 0.16 * visible;
       // 木台通行带留出木色，阶口和扶手保持明暗层次。
-      if (id == ${layer.deck}.0) return visible * (0.12 + 0.76*smoothstep(0.4,0.76,grain.r));
+      if (id == ${layer.deck}.0) {
+        vec2 span = bridgeCoords(p.xz);
+        if (span.x >= 0. && span.x <= spanLength && abs(span.y) < bridgeHalf && p.y < 0.1) {
+          float snowbank = smoothstep(bridgeHalf-0.65,bridgeHalf-0.09,
+            abs(span.y)+0.52*(grain.r-0.46)+0.13*(grain.b-0.5));
+          return 0.06+0.13*grain.r+0.8*snowbank;
+        }
+        return visible * (0.12 + 0.76*smoothstep(0.4,0.76,grain.r));
+      }
       if (path) {
-        float track = abs(p.x) < 11.5 && p.z < 0.0 ? grain.g : 0.;
+        // 西侧林间路与外沿人行道常被踩实，和旁边连续的草坪积雪拉开明度。
+        if ((p.z < -${avenue.start}.0 && p.x < -${avenue.halfWidth}) ||
+            (p.z < -${groveStart}.0 && p.x > ${avenue.halfWidth} && id == ${layer.paving}.0)) {
+          return visible * (0.32 + 0.36 * smoothstep(0.26,0.75,grain.r));
+        }
+        float track = abs(p.x) < ${avenue.halfWidth} && p.z < 0.0 ? grain.g : 0.;
         float settled = 0.8 + 0.2 * smoothstep(0.25,0.68,grain.r);
+        if (id == ${layer.brickWalk}.0) settled -= 0.14;
+        if (id == ${layer.fanInlay}.0 || id == ${layer.hallBrick}.0 || id == ${layer.bankBrick}.0) settled -= 0.39;
         return visible * clamp(settled - track * 0.53, 0.20, 0.98);
       }
       if (id == ${layer.road}.0) return visible * (0.28 + 0.60*smoothstep(0.26,0.69,grain.r));

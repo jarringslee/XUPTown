@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
+import { field, parkEdge, westCorner } from './layout'
 
-export type View = 'overview' | 'front' | 'west' | 'lake'
+export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge'
 export type Request = { view: View; sequence: number }
 
 const poses = {
@@ -11,9 +12,12 @@ const poses = {
   front: { target: [-2.6, 12.4, 36], offset: [3, -8.4, -93], width: 136, height: 76, portrait: 82 },
   west: { target: [-29, 8, 16], offset: [-124, 57, -101], width: 108, height: 70, portrait: 76 },
   lake: { target: [45, 7, 19], offset: [145, 51, -44], width: 101, height: 56, portrait: 78 },
+  avenue: { target: [-14, 1, -104], offset: [189, 195, -110], width: 236, height: 144, portrait: 141 },
+  activity: { target: [65, 3.6, -78], offset: [-165, 86, -91], width: 180, height: 115, portrait: 131 },
+  bridge: { target: [99, 3.5, -6], offset: [154, 104, 54], width: 164, height: 96, portrait: 124 },
 }
-const lower = new Vector3(-66, 0, -58)
-const upper = new Vector3(80, 25, 79)
+const lower = new Vector3(westCorner[0]+4, 0, field.n+3)
+const upper = new Vector3(parkEdge-4, 25, 79)
 
 function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void) {
   const pose = poses[view]
@@ -23,7 +27,13 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
   Object.assign(camera, { manual: true })
   const nav = new MapControls(orbit, element)
   nav.target.fromArray(pose.target)
-  orbit.position.copy(nav.target).add(new Vector3(...pose.offset))
+  const offset = new Vector3(...pose.offset)
+  if (view === 'avenue' && element.clientHeight > element.clientWidth) {
+    offset.set(55, 285, -211)
+  }
+  // 正交缩放由视锥控制。给扩场后的北口留足近裁面距离，正面透视仍沿用原距离。
+  if (camera === orbit) offset.setLength(350)
+  orbit.position.copy(nav.target).add(offset)
   nav.minZoom = 0.5
   nav.maxZoom = 7
   nav.minPolarAngle = 0.05

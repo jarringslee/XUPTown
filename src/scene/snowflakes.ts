@@ -1,12 +1,13 @@
-import { pathLamps } from './layout'
-import { span } from './weatherCover'
+import { sceneLamps } from './layout'
+import { coverShader } from './weatherCover'
 
 // 每片雪有独立的速度、相位和摆幅。横向飘移后再查垂直遮挡图，檐下不继续飘雪。
 export const snowVertex = `
+  ${coverShader}
   uniform highp sampler2D cover;
   uniform float seconds, viewportHeight;
   uniform bool night;
-  uniform vec3 lamps[${pathLamps.length}];
+  uniform vec3 lamps[${sceneLamps.length}];
   varying vec4 tint;
   void main() {
     float seed = position.z;
@@ -15,15 +16,15 @@ export const snowVertex = `
     float y = 54.0 - mod(seed * 55.0 + speed * seconds, 55.0);
     float phase = seed * 431.0 + seconds * (0.6 + fract(seed * 71.0));
     vec2 drift = vec2(0.15 * (30.0-y) + 0.52 * sin(phase), 0.33 * cos(phase * 0.81));
-    vec2 xz = (position.xy - 0.5) * ${span}.0 + drift;
-    float ground = texture2D(cover, xz / ${span}.0 + 0.5).r;
+    vec2 xz = coverMin + position.xy * coverSize + drift;
+    float ground = texture2D(cover, coverUV(xz)).r;
     vec3 p = vec3(xz.x, y, xz.y);
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     float distanceZ = -mv.z;
     float px = 0.5 * viewportHeight * projectionMatrix[1][1] / (isOrthographic ? 1.0 : max(1.,distanceZ));
     float size = px * (0.092 + 0.158 * weight);
     float alpha = (0.46 + 0.5 * weight) * smoothstep(0.04, 0.55, y-ground);
-    alpha *= smoothstep(0., 12., ${(span * 0.5).toFixed(1)} - max(abs(xz.x),abs(xz.y)));
+    alpha *= edgeFade(xz);
     alpha *= 1.0-smoothstep(49.0,54.0,y);
     if (isOrthographic) {
       alpha *= mix(0.32,0.9,smoothstep(3.0,19.0,px));
@@ -32,7 +33,7 @@ export const snowVertex = `
     }
     float light = 0.0;
     if (night) {
-      for (int i = 0; i < ${pathLamps.length}; i++) {
+      for (int i = 0; i < ${sceneLamps.length}; i++) {
         light += 1.0 - smoothstep(0.0, 8.8, distance(p, lamps[i]));
       }
     }

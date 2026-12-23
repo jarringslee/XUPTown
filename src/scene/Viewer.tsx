@@ -12,6 +12,9 @@ const views = [
   ['front', '正面', 'M2 6h20L12 2 2 6ZM5 9v8m5-8v8m4-8v8m5-8v8M4 18h16M2 21h20'],
   ['west', '西侧', 'M3 8l9-5 9 5v11l-9 3-9-3V8Zm9 14V11L3 8m9 3 9-3M7 10v9'],
   ['lake', '临湖', 'M4 12V5h16v7M8 6v5m4-5v5m4-5v5M2 15q2 2 5 0t5 0 5 0 5 0M2 20q2 2 5 0t5 0 5 0 5 0'],
+  ['avenue', '长道', 'M3 21 8 3m13 18L16 3M12 3v3m0 12v3M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0'],
+  ['activity', '大活', 'M2 20h20M4 20V5h16v15M4 12l4-4 4 4 4-4 4 4H4m4 8v-5h8v5'],
+  ['bridge', '木桥', 'M2 14h20M3 17V6l6 8 6-8 6 8V6H3m18 8v3M2 20q2 2 5 0t5 0 5 0 5 0'],
 ] as const
 const weatherLabels = { clear: '晴', rain: '雨', snow: '雪' } as const
 const paths = {

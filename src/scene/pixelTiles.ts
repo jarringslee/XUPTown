@@ -4,8 +4,9 @@ import {
 } from 'three'
 import { lobbyGlass, nightGlass, nightLobby, rainGlass, skyGlass, snowGlass } from './pixelGlass'
 import { snowGrain, snowShader } from './pixelSnow'
-import { drift, span } from './weatherCover'
-import { lakeArc, lampHeight, main, pathLamps } from './layout'
+import { coverShader, drift } from './weatherCover'
+import { avenue, bridge, lakeArc, lampHeight, main, sceneLamps } from './layout'
+import { dx, dz, length as bridgeLength, water } from './lakePlan'
 
 const side = 256
 const density = 8
@@ -42,6 +43,34 @@ function leafTile(dark: number, mid: number, light: number, edge: number): Paint
 }
 
 const paving = masonry(16, 8, [0xdec4b2, 0xe6c9ae, 0xefd5bf, 0xe9ccb6, 0xe8ceb6], 0xcfb29f, 0xf7dfc6)
+const grayBrick = masonry(5,3,[0x908785,0x938b86,0x9a908b,0x948888],0x807779,0xaba09a)
+
+// 将实岸边的明暗预存进一层纹理。只遍历线段附近的格子，镜头移动时不重算岸距。
+const lakeSpan = 160
+const lakeOrigin = [18,-72]
+function shoreMask(): Paint {
+  const depth = new Uint8Array(side*side)
+  const scale = side/lakeSpan, reach = 9*scale
+  const points = water.map(([x,z])=>[(x-lakeOrigin[0])*scale,(z-lakeOrigin[1])*scale])
+  for (let i=0; i<points.length; i++) {
+    const [x,z] = points[i], [u,v] = points[(i+1)%points.length]
+    const a = u-x, b = v-z
+    const left = Math.max(0,Math.floor(Math.min(x,u)-reach))
+    const top = Math.max(0,Math.floor(Math.min(z,v)-reach))
+    const right = Math.min(side,Math.ceil(Math.max(x,u)+reach))
+    const bottom = Math.min(side,Math.ceil(Math.max(z,v)+reach))
+    for (let row=top; row<bottom; row++) {
+      for (let col=left; col<right; col++) {
+        const px = col+0.5-x, pz = row+0.5-z
+        const t = Math.max(0,Math.min(1,(px*a+pz*b)/(a*a+b*b)))
+        const d = Math.hypot(px-a*t,pz-b*t)
+        const k = row*side+col
+        depth[k] = Math.max(depth[k],Math.round(255*(1-d/reach)))
+      }
+    }
+  }
+  return (x,y) => depth[y*side+x] << 16
+}
 
 // 航拍 225545：成对的菱形石带在两端交叉。沿用地砖的世界坐标和缩小层级。
 function inlay(offset: number, north: number, halfWidth: number, halfDepth: number): Paint {
@@ -60,22 +89,32 @@ function inlay(offset: number, north: number, halfWidth: number, halfDepth: numb
   }
 }
 
-const walkPattern = inlay(6.75, 26.5, 4.125, 6.5)
 const trim: Paint = (x, y, n) =>
   n % 22 === 0 ? 0xf3d6ab : x % 24 === 0 ? 0xe9c5a4 : y % 7 ? 0xffefd0 : 0xfff7df
 
 const tiles = {
   wall: masonry(16, 8, [0xf1d2b4, 0xf7d9b6, 0xf9e1c1, 0xf6d8b6, 0xf9dcba], 0xeac4a4, 0xffe7c9),
+  hallWall: masonry(8, 4, [0xf6e2c3,0xffedcf,0xfce8ca,0xfbe5c7],0xf1dabc,0xfff2dd),
+  brass: (_x,y,n) => y%5===0 ? 0xffdc77 : n%7 ? 0xd69844 : 0xecaf58,
   stone: masonry(16, 8, [0xc2a798, 0xdcc7b2, 0xe4ceb3, 0xe2cab6], 0xbda395, 0xf0dbc2),
   paving,
-  plazaInlay: inlay(8.25, 6, 5, 5.25),
-  walkInlay: (x, y, n) => {
-    // 225539 中长道菱纹北端的横向分界。两侧路面到此仅覆盖一个纹理周期。
-    const band = Math.abs(side - y - 0.5 - (34 - tileSpan) * density)
-    if (band < 1) return 0x897470
-    if (band < 4) return 0xf7dfc6
-    return walkPattern(x, y, n)
+  bankBrick: grayBrick,
+  shoreMask: shoreMask(),
+  fanInlay: paving,
+  hallBrick: (x,y,n) => {
+    // 014：深色砖间错开的小方块。
+    const u = (x+16*(y>>5))%32
+    return u<9 && y%32<6 ? paving(x,y,n) : grayBrick(x,y,n)
   },
+  hallRoof: (x,y,n) => x%16===0 || y%64===0 ? 0xcdc5ab : n%11===0 ? 0xf6ebd0 : 0xfff3d7,
+  plazaInlay: inlay(8.25, 6, 5, 5.25),
+  walkInlay: inlay(6.75, tileSpan/2, 4.125, 6.5),
+  rock: (x, y, n) => {
+    const vein = (x + Math.floor(y*0.75 + 2*Math.sin(x*0.6)) + n%3) % 15
+    return vein === 1 ? 0xa9aa94 : n%5 ? 0x465261 : 0x616e72
+  },
+  brickWalk: masonry(5, 3, [0xcca78b,0xcaa58a,0xe3c5a7,0xd7b390], 0xb59881, 0xe7c9a6),
+  limewash: (_x, y) => y%32 === 3 ? 0xab644d : 0xfcf0d7,
   trim,
   lamp: trim,
   roofPanel: (x, y, n) => y%8 === 0 || x%16 === 0 ? 0x9baeb4 : n%7 ? 0xb1c3c6 : 0xbecdd0,
@@ -94,6 +133,7 @@ const tiles = {
   spandrel: (x, y) => x % 8 === 0 ? 0x2b5076 : y % 8 === 2 ? 0x6294b1 : x % 8 === 1 ? 0x719db6 : 0x41749b,
   frame: (x, y) => y % 16 === 0 || x % 8 === 0 ? 0x4c8098 : 0x2d5376,
   metal: (_x, y, n) => n % 11 === 0 ? 0x526585 : y % 8 ? 0x334969 : 0x657996,
+  enamel: (x,y,n) => y%16 === 0 ? 0x196260 : n%17 === 0 ? 0x277873 : x%8 ? 0x20706b : 0x1c6964,
   shadow: (x, y) => x % 8 && y % 8 ? 0x273952 : 0x304861,
   steps: (x, y, n) => (x + 8*(y >> 2)) % 16 === 0 ? 0xc3a798 : n % 17 === 0 ? 0xdbc1a5 : y % 2 ? 0xe9ccb1 : 0xe2c4a6,
   nosing: (x, _y, n) => x % 16 && n % 13 ? 0xffebc6 : 0xeacfb4,
@@ -126,6 +166,9 @@ const tiles = {
   },
   louver: (x, y) => x%12 === 0 ? 0xd8c3a3 : y%2 === 0 ? 0x776665 : 0xc8ae94,
   grille: (x, y) => x%5 === 0 ? 0x693644 : y%17 === 0 ? 0xc16b52 : 0x974147,
+  cafeGreen: (x, y, n) => x%8 && y%16 ? (n%5 ? 0x1b5042 : 0x255749) : 0x163d38,
+  cafeRed: () => 0xd4363f,
+  letterWhite: () => 0xe7f4ff,
   sign: (x, y) => x%9 === 0 || y%8 === 0 ? 0x4085b4 : 0x2976ae,
   water: (x, y, n) => {
     const line = hash((x + 2 * y) >> 2, y) % 13
@@ -162,7 +205,8 @@ export function makePixelMaterial() {
   let p = 0
   for (const name of names) {
     const paint: Paint = tiles[name]
-    const reflected = name === 'glass' ? 98 : name === 'rainGlass' || name === 'snowGlass' ? 128
+    const reflected = name === 'cafeRed' ? 164 : name === 'letterWhite' ? 113
+      : name === 'glass' ? 98 : name === 'rainGlass' || name === 'snowGlass' ? 128
       : name === 'darkGlass' ? 50 : name.startsWith('night') ? 234 : 0
     for (let y = 0; y < side; y++) {
       for (let x = 0; x < side; x++) {
@@ -193,7 +237,7 @@ export function makePixelMaterial() {
     shader.uniforms.isRaining = raining
     shader.uniforms.isSnowing = snowing
     shader.uniforms.weatherCover = cover
-    shader.uniforms.lamps = { value: pathLamps.map(({ x, z }) => new Vector3(x, lampHeight, z)) }
+    shader.uniforms.lamps = { value: sceneLamps.map(({ x, z }) => new Vector3(x, lampHeight, z)) }
     // 六种环境共用纹理数组。vSite 是建模时的场地坐标。
     const shared = `
       uniform bool isNight, isRaining, isSnowing;
@@ -222,8 +266,52 @@ export function makePixelMaterial() {
     shader.fragmentShader = shared + `
       uniform highp sampler2DArray tiles;
       uniform highp sampler2D weatherCover;
-      uniform vec3 lamps[${pathLamps.length}];
+      uniform vec3 lamps[${sceneLamps.length}];
+      ${coverShader}
+      // 与白模共用桥轴。沿桥和横桥距离同时用于桥影和桥边积雪。
+      vec2 bridgeCoords(vec2 p) {
+        vec2 axis = normalize(vec2(${dx.toFixed(4)},${dz.toFixed(4)}));
+        vec2 q = p-vec2(${bridge.hall[0].toFixed(4)},${bridge.hall[1].toFixed(4)});
+        return vec2(dot(q,axis),dot(q,vec2(-axis.y,axis.x)));
+      }
+      const float spanLength = ${bridgeLength.toFixed(5)};
+      const float bridgeHalf = ${bridge.halfWidth};
       ${snowShader(layerIndex)}
+
+      // 225539、017：同心分段橙带、浅色辐条和斜向通道在同一铺面上分色。
+      vec3 fanStone(vec3 base) {
+        vec2 p = (floor(vec2(vSite.x,-vSite.z)*${density}.0)+0.5)/${density}.0;
+        p.y -= ${avenue.circle}.0;
+        float r = length(p);
+        float angle = atan(p.y,p.x);
+        float diagonal = p.y - p.x*0.95 + 11.8;
+        float grain = 0.74 + 0.43*base.g;
+        vec3 gray = vec3(0.30,0.27,0.27)*grain;
+        vec3 orange = vec3(0.91,0.39,0.12)*grain;
+        if (abs(diagonal)<9.6 && p.x>15. && p.y>1.) {
+          float strip = abs(diagonal);
+          float crossbar = mod(p.x+0.95*p.y,12.);
+          if (strip<2.7 || strip>9.1 || crossbar<1.55) return base;
+          return abs(strip-5.9)<0.77 ? orange : gray;
+        }
+        if (angle < -0.95 || angle > 0.68 || r < 14.5) return base;
+        if (r>48.5) {
+          if (r<50. || r>60. || abs(angle)>0.67) return base;
+          return base * (mod(angle+0.09,0.19)*r<0.82 ? 0.76 : 0.96);
+        }
+        if (r<30.) {
+          if (abs(angle+0.04)>0.63) return base;
+          if (length(p-vec2(16.5,-2.))<0.85) return orange;
+          if (abs(r-19.)<0.62 && abs(angle)<0.32) return orange;
+          if (abs(r-23.)<0.62 && abs(angle)<0.46) return orange;
+          if (abs(r-27.)<0.62 && abs(angle)<0.56) return orange;
+          return gray;
+        }
+        float spoke = abs(mod(angle+0.19,0.21)-0.105)*r;
+        float ring = abs(mod(r-33.,5.2)-2.6);
+        if (r<33. || spoke<0.64 || ring>2.18) return base;
+        return ring<0.54 ? orange : gray;
+      }
 
       // 用场地坐标计算路灯和门厅的局部暖光，不给每扇窗添加实时光源。
       float spill(vec3 p) {
@@ -232,7 +320,7 @@ export function makePixelMaterial() {
       }
       float warmLight(vec3 p) {
         float light = 0.0;
-        for (int i = 0; i < ${pathLamps.length}; ++i) {
+        for (int i = 0; i < ${sceneLamps.length}; ++i) {
           vec3 d = p - lamps[i];
           light += spill(d / vec3(9.0, 13.0, 9.0)) + 0.55 * spill(d / 3.0);
         }
@@ -242,6 +330,11 @@ export function makePixelMaterial() {
         light += 0.5 * spill((p-vec3(-52., 2.4, 43.)) / vec3(8., 4., 7.));
         light += 0.4 * spill((p-vec3(22., 2., 62.)) / vec3(6., 4., 6.));
         light += 0.5 * spill((p-vec3(34., 1.8, -7.)) / vec3(6., 4., 6.));
+        light += 0.72 * spill((p-vec3(71., 4.5, -63.)) / vec3(12., 7., 13.));
+        light += 0.51 * spill((p-vec3(101.5, 4., -91.)) / vec3(9., 6., 10.));
+        // 南侧门窗和临水玻璃的光落在两段步道上。
+        light += 0.27 * spill((p-vec3(111., 3., -46.)) / vec3(18., 9., 16.));
+        light += 0.21 * spill((p-vec3(63., 2., 28.)) / vec3(12., 7., 21.));
         return light;
       }
 
@@ -268,7 +361,16 @@ export function makePixelMaterial() {
         float facade = smoothstep(0.1,0.7,eye.x) * (1.-smoothstep(8.,13.,uv.y))
           * (1.-smoothstep(17.,24.,abs(uv.x-11.))) * smoothstep(0.,4.,distanceX);
         float shade = 0.74 + 0.26 * smoothstep(1.5,9.,distanceX);
-        vec3 water = color*shade;
+        vec2 axis = bridgeCoords(p.xz);
+        float under = (1.-smoothstep(bridgeHalf-0.3,bridgeHalf+0.8,abs(axis.y)))
+          * step(0.,axis.x) * step(axis.x,spanLength);
+        vec2 shoreUV = (vSite.xz-vec2(${lakeOrigin[0]}.0,${lakeOrigin[1]}.0)
+          + (ripple.gr-0.27)*1.4) / ${lakeSpan}.0;
+        float edge = texture(tiles,vec3(shoreUV,${layerIndex.shoreMask}.0)).r;
+        // 小湾受树荫影响偏绿，主湖保留原有的窗带反光。
+        float cove = 1.-smoothstep(-12.,0.,axis.y);
+        vec3 water = color * shade * mix(vec3(1.),vec3(0.63,0.84,0.68),cove);
+        water *= 1.-edge*vec3(0.53,0.48,0.39);
         if (isSnowing || isRaining) water = mix(water,vec3(0.26,0.36,0.52)*water.g,0.37);
         if (isNight) {
           vec3 windows = texture(tiles,vec3(0.5+uv.x/32.,uv.y/32.,${layerIndex.nightGlass}.0)).rgb;
@@ -277,12 +379,12 @@ export function makePixelMaterial() {
           water = mix(water,vec3(0.015,0.16,0.26),facade*(0.41-0.19*ripple.g));
         }
         float foam = ripple.b * (isRaining ? 0.31 : 0.17);
-        return water + vec3(0.49,0.88,1.) * foam * (isNight ? 0.22 : 1.);
+        return (water + vec3(0.49,0.88,1.) * foam * (isNight ? 0.22 : 1.)) * (1.-0.62*under);
       }
 
       vec3 wetSurface(vec3 color, vec3 eye, bool roof) {
         vec3 p = vSite;
-        vec2 uv = vec2(p.x + p.y * ${drift}, p.z) / ${span}.0 + 0.5;
+        vec2 uv = coverUV(vec2(p.x + p.y * ${drift}, p.z));
         // 遮挡边缘有少量溅水，棚下和树下保留较暗的底色。
         float exposed = 1.0 - smoothstep(0.15, 2.0, texture2D(weatherCover, uv).r - p.y);
         vec3 wetMask = texture(tiles, vec3(vTile.xy, ${layerIndex.wetness}.0)).rgb;
@@ -298,7 +400,7 @@ export function makePixelMaterial() {
         if (isNight && p.y < 0.4) {
           vec3 q = (floor(p * ${density}.0) + 0.5) / ${density}.0;
           float warmth = 0.0;
-          for (int i = 0; i < ${pathLamps.length}; i++) {
+          for (int i = 0; i < ${sceneLamps.length}; i++) {
             vec3 d = lamps[i] - q;
             warmth += glint(d, eye, 0.62) * (1.0-smoothstep(19.0, 34.0, length(d)));
           }
@@ -311,6 +413,7 @@ export function makePixelMaterial() {
     ` +
       shader.fragmentShader.replace('#include <map_fragment>', `
         vec4 texel = texture(tiles, vTile);
+        if (abs(vTile.z-${layerIndex.fanInlay}.0)<0.5) texel.rgb = fanStone(texel.rgb);
         float snow = 0.;
         if (isSnowing) {
           float id = floor(vTile.z + 0.5);
@@ -320,7 +423,11 @@ export function makePixelMaterial() {
             texel.rgb = mix(texel.rgb * vec3(0.18,0.39,0.50), vec3(0.025,0.079,0.10),0.38);
           if (id == ${layerIndex.steps}.0 || id == ${layerIndex.cascade}.0)
             texel.rgb *= vec3(0.52,0.57,0.66);
-          if (id == ${layerIndex.walkInlay}.0 || id == ${layerIndex.plazaInlay}.0 || id == ${layerIndex.paving}.0)
+          // 朝北的白字在雪地前保留冷灰阴影，顶面的积雪仍按正常亮度混合。
+          if (!isNight && id == ${layerIndex.letterWhite}.0)
+            texel.rgb *= vec3(0.62,0.68,0.77);
+          if (id == ${layerIndex.walkInlay}.0 || id == ${layerIndex.plazaInlay}.0 ||
+              id == ${layerIndex.paving}.0 || id == ${layerIndex.brickWalk}.0)
             texel.rgb *= vec3(0.47,0.66,0.85);
           texel.rgb = mix(texel.rgb, vec3(0.90,0.96,1.0) * (0.84 + grain.r * 0.24), snow);
           texel.a *= 1.0-snow;
@@ -331,6 +438,10 @@ export function makePixelMaterial() {
         if (isNight) {
           vec3 p = floor(vSite * ${density}.0 + 0.5) / ${density}.0;
           float warmth = warmLight(p) * (1.0-0.18*snow);
+          if (vTile.z == ${layerIndex.deck}.0 && p.x > 78.) {
+            // 桥和木道在暗处保留少许冷色天光，使踏步和水面分得开。
+            totalEmissiveRadiance += vec3(0.015,0.017,0.026)*max(0.,vUp)*(1.-snow);
+          }
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.49, 0.18) * warmth;
           if (abs(vTile.z - ${layerIndex.lamp}.0) < 0.5) {
             totalEmissiveRadiance += vec3(1.0, 0.82, 0.40);
@@ -346,10 +457,13 @@ export function makePixelMaterial() {
           vec3 eye = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])
             : normalize(cameraPosition - vSite);
           bool stone = layer == ${layerIndex.paving}.0 || layer == ${layerIndex.plazaInlay}.0
-            || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0
+            || layer == ${layerIndex.fanInlay}.0 || layer == ${layerIndex.hallBrick}.0 || layer == ${layerIndex.bankBrick}.0
+            || layer == ${layerIndex.hallRoof}.0
+            || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0 || layer == ${layerIndex.brickWalk}.0
             || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0
             || layer == ${layerIndex.roof}.0 || layer == ${layerIndex.water}.0 || layer == ${layerIndex.deck}.0;
-          if (vUp > 0.9 && stone) outgoingLight = wetSurface(outgoingLight, eye, layer == ${layerIndex.roof}.0);
+          if (vUp > 0.9 && stone) outgoingLight = wetSurface(outgoingLight, eye,
+            layer == ${layerIndex.roof}.0 || layer == ${layerIndex.hallRoof}.0);
           if (layer == ${layerIndex.grass}.0 || (layer >= ${layerIndex.foliage}.0 && layer <= ${layerIndex.leafSun}.0))
             outgoingLight *= vec3(0.62, 0.77, 0.91);
           // 阴天门厅内留一点暖光，入口外的灯具仍按时段开关。

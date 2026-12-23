@@ -115,14 +115,19 @@ function arcade(b: ModelBuilder) {
   b.box('stone',left+3.25,0.07,11.74,6.55,0.14,0.4)
   b.box('stone',left-0.23,0.068,31.97,0.4,0.136,40.06)
   b.box('paving',main.west+3.15,0.14,43.5,3.7,0.28,7)
-  b.box('sign',left-0.08,h-0.16,28,0.25,1.2,11.7)
-  b.box('trim',left-0.14,h+0.46,28,0.28,0.09,11.87)
+  // 馆 008、009：门头紧挨西北圆墙，止于第一跨的南柱前。
+  const signStart = main.front + 0.44
+  const signLength = 8.27
+  const signZ = signStart+signLength/2
+  b.box('sign',left-0.08,h-0.16,signZ,0.25,1.23,signLength)
+  b.box('trim',left-0.14,h+0.46,signZ,0.28,0.09,signLength+0.1)
   if (b.pixel) {
-    // 蓝色门头和宣传栏只用图案概括，避免把招牌原文烘进纹理。
-    for (let i=0;i<12;i++) {
-      b.box('trim',left-0.22,h-0.14,23.7+i*0.68,0.08,i%4 ? 0.37 : 0.48,0.42)
+    for (let i=0;i<9;i++) {
+      b.box('trim',left-0.22,h-0.23,signStart+0.64+i*0.66,0.08,i%4 ? 0.34 : 0.42,0.4)
     }
-    b.box('nosing',left-0.23,h-0.1,32.4,0.09,0.74,0.81)
+    b.box('trim',left-0.225,h-0.16,signStart+7.55,0.08,1.22,1.44)
+    b.box('sign',left-0.27,h-0.29,signStart+7.61,0.045,0.15,0.91)
+    b.box('grille',left-0.27,h-0.05,signStart+7.61,0.045,0.16,0.44)
   }
   for (const pos of [21,27,33]) {
     b.box('metal',left-0.68,1.37,pos,0.17,1.72,3.71)

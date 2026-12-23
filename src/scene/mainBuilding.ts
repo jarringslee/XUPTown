@@ -211,33 +211,43 @@ function westSide(b: ModelBuilder) {
   for (const z of [41.3,43.5,45.7]) b.box('metal',x+4.67,1.64,z,0.17,3.3,0.15)
 
   const { topZ: upper, width } = westStair
-  const steps = 23
-  const tread = 0.35
-  const lower = upper + steps * tread
   b.box('darkGlass', x - 0.41, landing + 1.61, upper - 2.6, 0.22, 3.22, 4.8)
-  // 西侧梯板下面露出一排磨砂玻璃，斜边和梯侧使用同一坡度。
+  // 西南侧梯。两跑台阶、平台、压顶和下方玻璃共用同一条侧面轮廓。
+  const count = 12, tread = 0.34, run = count*tread
+  const mid = upper+run, resume = mid+1.65, lower = resume+run
+  const half = landing/2
+  const line = (dy: number): [number,number][] => [
+    [upper,landing+dy], [mid,half+dy], [resume,half+dy], [lower,dy],
+  ]
+  const finish = b.pixel ? 'steps' : 'stone'
+  for (const [z, top] of [[upper,landing], [resume,half]]) {
+    for (let i=0; i<count; i++) {
+      const h = top - i*half/count
+      b.box(finish, x-width/2,h/2,z+(i+0.5)*tread,width-0.88,h,tread)
+    }
+  }
+  b.box(finish,x-width/2,half/2,(mid+resume)/2,width-0.88,half,resume-mid)
+  for (const edge of [x-0.22,x-width+0.22]) {
+    b.extrude('wall', [[upper,0], ...line(0.82), [lower,0]],edge-0.22,edge+0.22,'x')
+    b.extrude('trim', [...line(0.82), ...line(0.96).reverse()],edge-0.25,edge+0.25,'x')
+    for (const [z,y] of line(0)) {
+      b.box('metal',edge,y+1.04,z,0.075,0.21,0.075)
+    }
+    const rail = line(1.12)
+    for (let i=1; i<rail.length; i++) {
+      const [z,y] = rail[i-1], [end,h] = rail[i]
+      b.panel('metal',edge,z,edge,end,y,y+0.075,0.084,h-y)
+    }
+  }
   const apron = x-width
-  const raking = (z: number) => (lower-z)*landing/(lower-upper)-0.37
+  const raking = (z: number) => half-0.37 + (Math.max(mid-z,0)-Math.max(z-resume,0))*half/run
   const start = upper+0.19, end = lower-1.52
   b.extrude('glass', [
-    [start,0.24], [start,raking(start)], [end,raking(end)], [end,0.24],
+    [start,0.24], [start,raking(start)], [mid,raking(mid)], [resume,raking(resume)], [end,raking(end)], [end,0.24],
   ],apron-0.045,apron+0.05,'x')
-  for (let z=start;z<end;z+=1.25) {
+  for (const z of [start,upper+1.5,upper+2.8,mid,resume,resume+1.25,end]) {
     const h = raking(z)-0.2
     b.box('stone',apron-0.09,0.2+h/2,z,0.12,h,0.126)
-  }
-  for (let i = 0; i < steps; i++) {
-    const h = landing * (steps - i) / steps
-    const z = upper + (i + 0.5) * tread
-    b.box(b.pixel ? 'steps' : 'stone', x - width / 2, h / 2, z, width - 0.88, h, tread)
-  }
-  for (const edge of [x - 0.22, x - width + 0.22]) {
-    b.extrude('wall', [
-      [upper, 0], [upper, landing + 0.82], [lower, 0.82], [lower, 0],
-    ], edge - 0.22, edge + 0.22, 'x')
-    b.extrude('trim', [
-      [upper, landing + 0.82], [upper, landing + 0.96], [lower, 0.96], [lower, 0.82],
-    ], edge - 0.25, edge + 0.25, 'x')
   }
 }
 

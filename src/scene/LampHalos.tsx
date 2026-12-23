@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { AdditiveBlending, DataTexture, SpriteMaterial } from 'three'
-import { lampHeight, pathLamps } from './layout'
+import { lampHeight, sceneLamps } from './layout'
 
 // 只在灯头附近叠加光晕。保留深度测试，让前景能遮住远处的灯。
 function makeGlow() {
@@ -26,7 +26,7 @@ export function LampHalos() {
     glow.material.dispose()
     glow.map.dispose()
   }, [glow])
-  return pathLamps.map(({ x, z }) => (
+  return sceneLamps.map(({ x, z }) => (
     <sprite key={`${x},${z}`} position={[x, lampHeight, z]} scale={[6, 5, 1]} material={glow.material} />
   ))
 }
