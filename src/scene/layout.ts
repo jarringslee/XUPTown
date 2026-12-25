@@ -44,6 +44,30 @@ export const pathLamps = [-1, 1].flatMap(side =>
     x: side * 10.92, z: -(avenue.circle + (i - 2) * avenue.pitch),
   })))
 
+// 全景卫星图中，两处圆心相隔约 345 像素，转盘含路外径约 156 像素。
+// 长道北口仍止于原路缘，扩场时只向北接上环路和通往校门的短路段。
+const roadRadius = 43
+export const ring = {
+  z: -avenue.end-roadRadius, roadRadius, island: 35.6, gravel: 23.5, northRun: 18,
+} as const
+export const yardY = walkY-0.115
+export const ringJoin = ring.z-ring.roadRadius-ring.northRun
+// 北门街沿和东侧林地的边界独立于环岛短路、人工湖局部轮廓。
+export const northEdge = -414
+export const eastEdge = 203
+export const westEdge = -119
+export const gateZ = -382
+export const gateLamps = [-1,1].flatMap(side => [
+  { x: side*10.15, z:-319 }, { x: side*10.15, z:-335 },
+  side<0 ? { x:-40, z:-351 } : { x:32, z:-347.5 },
+  side<0 ? { x:-47, z:-369 } : { x:53, z:-366 },
+])
+export const ringLamps = [-1,1].flatMap(side =>
+  [-52,-31,-10,10,31,52].map(deg => {
+    const a = (side<0 && deg===-31 ? -43 : deg)*Math.PI/180, r = ring.roadRadius+1.05
+    return { x: side*r*Math.cos(a), z: ring.z+r*Math.sin(a) }
+  }))
+
 // 东南档案馆入口和临湖场地的定位点。
 export const archive = { x: 12, width: 7.2, front: 68.6, entry: 59.6 } as const
 export type PlanPoint = [number, number]
@@ -70,9 +94,17 @@ export const westCorner: PlanPoint = [westBoundary(0), 0]
 // 图书馆南路仍到 X=92，湖湾外另留一圈林地。镜头和雨雪遮挡用整块场地的东界。
 export const parkEdge = 174
 export const lawnJoin: PlanPoint = [field.e, 60]
+// 东侧直林带暂止于湖湾外缘，给下一段东门与天桥留接点。
+export const forestWalk = { x: 192, start: -35, end: -108, pitch: 3.2, width: 2.36 }
+// d 从扇形广场向环道增加，side 朝月洞门一侧为正。
+const gardenDx=70, gardenDz=-87
+export const gardenWalkLength = Math.hypot(gardenDx,gardenDz)
+export function gardenWalkPoint(d:number,side=0): PlanPoint {
+  return [67+(gardenDx*d-gardenDz*side)/gardenWalkLength, -134+(gardenDz*d+gardenDx*side)/gardenWalkLength]
+}
+export const eastCorner: PlanPoint = [eastEdge,-221]
+export const forestEdge: PlanPoint[] = [[eastEdge,-32],[197,-25],[parkEdge,-19]]
 export const eastBoundary: PlanPoint[] = [
-  [30,field.n], [53,-174], [123,-151], [145,-140], [151,-132],
-  [151,-76], [166,-55], [parkEdge,-36], [parkEdge,-19],
   [163,10], [148,34], [125,57], [101,75], [field.e,76],
 ]
 export const groundBed = -0.92
@@ -99,7 +131,7 @@ export const hallLamps = [
   { x: 22, z: -85 }, { x: 36, z: -98 }, { x: 50, z: -111 }, { x: 64, z: -124 },
   { x: 84, z: -110 }, { x: 107, z: -110 }, { x: 130, z: -110 },
 ]
-export const sceneLamps = [...pathLamps, ...hallLamps]
+export const sceneLamps = [...pathLamps, ...hallLamps, ...ringLamps, ...gateLamps]
 const underWalk = -crossing.halfWidth + 0.3
 export const inlet: PlanPoint[] = [
   [field.e, -36], [78, -38], [59, -34], [51.3, -29.3],

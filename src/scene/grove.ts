@@ -67,6 +67,16 @@ function pixelTree(b: ModelBuilder, x: number, y: number, z: number, size: numbe
   clump('leafSun', point(lean + 0.46, 7.21, -0.28), 1.8, 1.22)
 }
 
+// 东区 44–46：深色松柏下层宽，朝树梢逐层收尖，冬季保留。
+export function cedar(b:ModelBuilder,x:number,turf:number,z:number,k:number){
+  b.cylinder('bark',x,turf+2.2*k,z,0.12*k,0.26*k,4.4*k,6)
+  for(let i=0;i<4;i++){
+    const r=(3.4-0.58*i)*k
+    b.cylinder(i===3?'leaf':'foliage',x,turf+(3.2+1.56*i)*k,z,0.06,r,k*3.67,8)
+    if(b.pixel && i<3) b.crown('leaf',x+0.08,turf+(2.05+1.56*i)*k,z,r*0.97,0.85*k,r*0.96,i+x)
+  }
+}
+
 // 长道 007、013：林内树冠单独合批，雪天保留刷白的树干与两级分叉。
 export function groveTree(b: ModelBuilder, x: number, y: number, z: number, size: number) {
   const rand = variation(x,z)

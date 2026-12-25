@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
-import { field, parkEdge, westCorner } from './layout'
+import { eastEdge, forestWalk, gateZ, northEdge, ring, westEdge } from './layout'
 
-export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge'
+export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge' | 'ring' | 'gate' | 'garden' | 'forest'
 export type Request = { view: View; sequence: number }
 
 const poses = {
@@ -15,15 +15,20 @@ const poses = {
   avenue: { target: [-14, 1, -104], offset: [189, 195, -110], width: 236, height: 144, portrait: 141 },
   activity: { target: [65, 3.6, -78], offset: [-165, 86, -91], width: 180, height: 115, portrait: 131 },
   bridge: { target: [99, 3.5, -6], offset: [154, 104, 54], width: 164, height: 96, portrait: 124 },
+  ring: { target: [0, 1, ring.z], offset: [56, 98, -146], width: 108, height: 69, portrait: 98 },
+  garden: { target: [118, 2, -158], offset: [-44, 76, -57], width: 93, height: 58, portrait: 68 },
+  forest: { target: [forestWalk.x, 1.23, forestWalk.start-19.4], offset: [-0.085, 0.74, 17.6], width: 28, height: 17, portrait: 15 },
+  gate: { target: [4, 3, gateZ+13], offset: [39, 72, -171], width: 129, height: 78, portrait: 113 },
 }
-const lower = new Vector3(westCorner[0]+4, 0, field.n+3)
-const upper = new Vector3(parkEdge-4, 25, 79)
+const lower = new Vector3(westEdge+4, 0, northEdge+3)
+const upper = new Vector3(eastEdge-4, 25, 79)
 
 function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void) {
   const pose = poses[view]
   // 两种投影共用一种拖动和缩放尺度。透视对照时改变焦距，避免推镜头穿进楼体。
-  const orbit = new OrthographicCamera(-1, 1, 1, -1, 0.1, 650)
-  const camera = view === 'front' ? new PerspectiveCamera(45, 1, 0.4, 650) : orbit
+  const orbit = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1260)
+  const inside = view === 'forest'
+  const camera = view === 'front' || inside ? new PerspectiveCamera(45, 1, 0.4, 650) : orbit
   Object.assign(camera, { manual: true })
   const nav = new MapControls(orbit, element)
   nav.target.fromArray(pose.target)
@@ -32,12 +37,13 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
     offset.set(55, 285, -211)
   }
   // 正交缩放由视锥控制。给扩场后的北口留足近裁面距离，正面透视仍沿用原距离。
-  if (camera === orbit) offset.setLength(350)
+  if (camera === orbit) offset.setLength(620)
   orbit.position.copy(nav.target).add(offset)
+  const focusDistance = inside ? offset.length() : 101
   nav.minZoom = 0.5
   nav.maxZoom = 7
   nav.minPolarAngle = 0.05
-  nav.maxPolarAngle = Math.PI / 2 + (view === 'front' ? 0.125 : -0.06)
+  nav.maxPolarAngle = Math.PI / 2 + (camera === orbit ? -0.06 : 0.125)
   nav.enableDamping = true
   nav.dampingFactor = 0.16
   nav.rotateSpeed = 0.72
@@ -52,15 +58,15 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
     orbit.position.add(shift)
     if (camera instanceof PerspectiveCamera) {
       direction.subVectors(orbit.position, nav.target).normalize()
-      // 将场地包围盒投到观察方向，保证相机在最靠外的立面前方，保留近地视线。
+      // 正面机位在立面之外。林道用近距离透视，旋转时保持人在林内。
       const { x, y, z } = direction
       const clearance = 66*Math.abs(x) + 14*Math.abs(y) + 45*Math.abs(z)
         + 14*y + 28*z - nav.target.dot(direction)
-      const distance = Math.max(orbit.position.distanceTo(nav.target), clearance + 33 + 26 * Math.max(z, 0))
+      const distance = inside ? focusDistance : Math.max(orbit.position.distanceTo(nav.target), clearance + 33 + 26 * Math.max(z, 0))
       camera.position.copy(nav.target).addScaledVector(direction, distance)
       camera.position.y = Math.max(1.4, camera.position.y)
       camera.lookAt(nav.target)
-      camera.fov = 360 / Math.PI * Math.atan(orbit.top / 101)
+      camera.fov = 360 / Math.PI * Math.atan(orbit.top / focusDistance)
       camera.zoom = orbit.zoom
       camera.updateProjectionMatrix()
     }

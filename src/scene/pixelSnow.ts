@@ -45,14 +45,17 @@ export function snowShader(layer: Record<Finish, number>) {
         return cap * (1.0 - 0.46 * smoothstep(0.42, 2.6, above));
       }
       if (vUp < -0.01 || id == ${layer.water}.0 || id == ${layer.lake}.0 ||
-          id == ${layer.lamp}.0 || id == ${layer.bark}.0) return 0.;
+          id == ${layer.lamp}.0 || id == ${layer.pathLight}.0 || id == ${layer.bark}.0) return 0.;
+      float visible = 1. - smoothstep(0.20, 0.48, above);
+      // 翼背留薄雪。斜梁、低台下的卵石要保留深色。
+      if (id == ${layer.silver}.0) return 0.22 * visible * step(0.65,vUp);
+      if (id == ${layer.pebbles}.0) return visible * (0.18 + 0.55*smoothstep(0.36,0.76,grain.r));
       // 树下仍有薄雪。建筑遮住的外廊和檐下保留原色。
-      bool lawn = id == ${layer.grass}.0;
-      bool path = id == ${layer.walkInlay}.0 || id == ${layer.plazaInlay}.0 ||
+      bool lawn = id == ${layer.grass}.0 || id == ${layer.forestFloor}.0;
+      bool path = id == ${layer.forestStone}.0 || id == ${layer.walkInlay}.0 || id == ${layer.plazaInlay}.0 ||
         id == ${layer.fanInlay}.0 || id == ${layer.hallBrick}.0 || id == ${layer.bankBrick}.0 ||
         id == ${layer.paving}.0 || id == ${layer.brickWalk}.0;
       bool stairs = id == ${layer.steps}.0 || id == ${layer.cascade}.0;
-      float visible = 1. - smoothstep(0.20, 0.48, above);
       if (vUp < 0.5) {
         if (id == ${layer.nosing}.0) return 0.95;
         if (id == ${layer.trim}.0 || id == ${layer.stone}.0 || stairs ||

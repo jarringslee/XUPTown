@@ -1,13 +1,13 @@
 import { type BufferGeometry, DataTexture, FloatType, NearestFilter, RedFormat } from 'three'
-import { field, parkEdge, westCorner } from './layout'
+import { eastEdge, northEdge, westEdge } from './layout'
 
 // 雨沿固定斜线投影，雪取垂直投影。每个格子记录下落途中首先碰到的表面高度。
 // 由实际场景三角形生成，外廊、挑檐和树冠不需要另写碰撞盒。
 export const drift = 0.17
 // 边界取整，扩场时仍对齐原采样格点，给斜雨和边界淡出留余量。
-const north = field.n - 16
-const west = Math.floor(westCorner[0]) - 16
-const width = parkEdge + 17 - west, depth = 96 - north
+const north = northEdge - 16
+const west = westEdge - 16
+const width = eastEdge + 17 - west, depth = 96 - north
 const density = 4
 const columns = width * density, rows = depth * density
 export const weatherArea = width * depth

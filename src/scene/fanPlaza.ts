@@ -62,8 +62,9 @@ function curvedWalks(b: ModelBuilder) {
 }
 
 // 大活 014、015：台阶从树池平台折向广场。相邻两段沿各自法线等距后退。
+const count = 6, tread = 0.84, rise = 0.145
+export const hallPlatformY = courtY + count*rise
 function northSteps(b: ModelBuilder) {
-  const count = 6, tread = 0.84, rise = 0.145
   const run = 17, bend = 8
   const turn = Math.atan2(bend,run)
   function edge(i: number): PlanPoint[] {
@@ -76,17 +77,17 @@ function northSteps(b: ModelBuilder) {
     b.slab(b.pixel ? 'steps' : 'stone',[...edge(i),...edge(i+1).reverse()],courtY,top)
     b.slab(b.pixel ? 'nosing' : 'trim',[...edge(i),...edge(i+0.19).reverse()],top,top+0.017)
   }
-  const level = courtY+count*rise
+  const level = hallPlatformY
   b.slab('paving',[...edge(count),[131,-132],[84,-132],[75,-134],[edge(count)[0][0],-132]],walkY,level)
-  for (const x of [80,91,102,113,124]) {
-    const z = x===80 ? -129 : -126.6
+  // 12 月 25 日 11、19。四座树池各自有环座，圆门前留缺口。
+  for (const x of [89,100,111,126]) {
+    const z = -126.6
     b.box('stone',x,level+0.16,z,3.9,0.32,3.9)
     b.box('grass',x,level+0.34,z,3.5,0.06,3.5)
     groveTree(b,x,level+0.37,z,1.14)
-    if (x<124) {
-      for (const dx of [4,7]) b.box('metal',x+dx,level+0.22,z,0.17,0.44,0.56)
-      b.box('deck',x+5.5,level+0.5,z,3.8,0.14,0.65)
-      b.box('deck',x+5.5,level+0.84,z-0.28,3.8,0.54,0.1)
+    for (const side of [-1,1]) {
+      b.box('deck',x,level+0.41,z+side*1.92,4.44,0.12,0.6)
+      b.box('deck',x+side*1.92,level+0.41,z,0.6,0.12,3.24)
     }
   }
 }
@@ -102,11 +103,6 @@ function borders(b: ModelBuilder) {
   for (const [x,d] of [[16.3,49],[16.2,56],[17.3,41],[25,34],[40,34.6]]) {
     tree(b,x,walkY,-d,0.95)
   }
-  for (let x=72; x<139; x+=8) groveTree(b,x,walkY,-138-2*Math.sin(x),1.2)
-  for (const [x,d] of [[57,144],[63,140],[70,145],[81,154],[91,146],[99,150],[110,145],[47,168]]) {
-    tree(b,x,walkY,-d,0.98+0.17*Math.cos(x))
-  }
-  for (let d=60; d<125; d+=9) tree(b,148,walkY,-d,1.05)
   // 西北角灌木、低树避开两处入口。
   for (const [x,d] of [[77,99],[80,101],[83,101],[86,99],[89,98],[92,97]]) {
     b.crown('foliage',x,1.04,-d,2.3,1.73,2.1,x)

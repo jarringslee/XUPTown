@@ -2,14 +2,18 @@ import type { ModelBuilder } from './model'
 import { floweringHedge, tree, willow } from './grove'
 import { promenade } from './avenue'
 import { avenueGardens } from './avenueGardens'
+import { roundabout, ringSides } from './roundabout'
+import { eastCampus, lawnEdge } from './eastCampus'
+import { hallGarden } from './hallGarden'
+import { northBoundary, northCampus, outer as northVerge } from './northCampus'
 import { waterfront } from './waterfront'
 import { lake } from './lake'
 import { parkShore } from './lakePlan'
 import { fanPlaza } from './fanPlaza'
 import type { Finish } from './pixelTiles'
 import {
-  avenue, bank, courtRoadY, crossing, eastBoundary, field, groundBed as bed, inlet,
-  junctions, lampHeight, lawnJoin, pathLamps, pierFoot, pierPoint, turnIn, walkY, wallEnd, westBoundary, westCorner,
+  avenue, bank, courtRoadY, crossing, eastBoundary, forestEdge, field, gateLamps, groundBed as bed, inlet,
+  junctions, lampHeight, lawnJoin, pathLamps, pierFoot, pierPoint, ringLamps, turnIn, walkY, wallEnd, westBoundary, westCorner,
 } from './layout'
 
 const halfPath = avenue.halfWidth
@@ -28,7 +32,7 @@ const wingCorner: Point[] = [
 function plinth(b: ModelBuilder) {
   const { w, e, s, n, cut } = field
   const base: Point[] = [
-    [w,0], westCorner, [westBoundary(-n),n], ...eastBoundary,
+    [w,0], westCorner, [westBoundary(-n),n], ...ringSides.west, ...northBoundary, ...forestEdge, ...eastBoundary,
     [e,s-cut], [e-cut,s], [w+cut,s], [w,s-cut],
   ]
   const outline = (inset: number) =>
@@ -99,7 +103,7 @@ function court(b: ModelBuilder) {
   }
 }
 
-function lamp(b: ModelBuilder, x: number, z: number) {
+function lamp(b: ModelBuilder, x: number, z: number, foot = 0) {
   // 长道 006、009：成对的挂旗与层叠灯头。
   const transverse = junctions.includes(-z)
   const angle = transverse ? Math.PI/2 : 0
@@ -109,7 +113,8 @@ function lamp(b: ModelBuilder, x: number, z: number) {
     b.box(b.pixel ? 'sign' : 'metal', px, walkY+3, pz, 0.43, 1.05, 0.09, angle)
     if (b.pixel) b.box('trim', px, walkY+3, pz, 0.33, 0.8, 0.11, angle)
   }
-  b.cylinder('stone', x, walkY + 0.25, z, 0.23, 0.32, 0.5, 8)
+  // 门前广场低于人行道，灯座下探到铺装面。
+  b.cylinder('stone', x, walkY + 0.25-foot/2, z, 0.23, 0.32, 0.5+foot, 8)
   b.cylinder('metal', x, walkY + 3.6, z, 0.08, 0.14, 6.4, 8)
   for (let i = 0; i < 6; i++) {
     const r = 0.36 + i * 0.055
@@ -203,7 +208,7 @@ function garden(b: ModelBuilder) {
   ], bed, walkY)
   const landing = lakesideGarden(b)
   b.slab('grass', [
-    [halfPath,n], ...eastBoundary, ...parkShore, ...inlet.slice(0,3),
+    [halfPath,n], ...ringSides.east.toReversed(), ...northVerge.slice(1), ...lawnEdge, ...eastBoundary, ...parkShore, ...inlet.slice(0,3),
     ...landing, [15,plazaEdge], [halfPath, plazaEdge],
   ], bed, walkY)
 
@@ -267,6 +272,11 @@ export function grounds(b: ModelBuilder) {
   plinth(b)
   court(b)
   promenade(b)
+  roundabout(b)
+  northCampus(b)
   garden(b)
-  for (const { x, z } of pathLamps) lamp(b, x, z)
+  eastCampus(b)
+  hallGarden(b)
+  for (const { x, z } of [...pathLamps,...ringLamps]) lamp(b, x, z)
+  for (const { x, z } of gateLamps) lamp(b, x, z, 0.15)
 }

@@ -5,7 +5,7 @@ import {
 import { lobbyGlass, nightGlass, nightLobby, rainGlass, skyGlass, snowGlass } from './pixelGlass'
 import { snowGrain, snowShader } from './pixelSnow'
 import { coverShader, drift } from './weatherCover'
-import { avenue, bridge, lakeArc, lampHeight, main, sceneLamps } from './layout'
+import { avenue, bridge, forestWalk, lakeArc, lampHeight, main, ring, sceneLamps } from './layout'
 import { dx, dz, length as bridgeLength, water } from './lakePlan'
 
 const side = 256
@@ -99,6 +99,52 @@ const tiles = {
   stone: masonry(16, 8, [0xc2a798, 0xdcc7b2, 0xe4ceb3, 0xe2cab6], 0xbda395, 0xf0dbc2),
   paving,
   bankBrick: grayBrick,
+  pathLight: (_x,_y,n) => n%5 ? 0xb2a790 : 0xd6c5a3,
+  forestFloor: (x,y,n) => {
+    const soil=hash(x>>3,y>>3)%7 + hash(x>>1,y>>1)%5
+    if(n%19===0)return (n>>4)%2 ? 0xd49343 : 0xb16b38
+    return soil<3 ? 0x69673d : soil<6 ? 0x887044 : soil<8 ? 0x76763d : 0x93904a
+  },
+  forestStone: (x,y,n) => {
+    const patch=hash(x>>2,y>>2)%7
+    return n%19===0 ? 0x86796d : n%13===0 ? 0xaea399 :
+      patch<2 ? 0xb6afa0 : patch<5 ? 0xc4bdad : 0xcfc8b7
+  },
+  porcelain: masonry(16,16,[0xf3f0e5,0xf2ede3,0xe9e6dd,0xf6f2e9],0xd3c9bb,0xfffaf2),
+  metroStone: masonry(16,8,[0xb3b1af,0xbebbb5,0xb7b9b9,0xadb1b5],0x92969c,0xd3d4cf),
+  steel: (_x,y,n) => y%6 === 0 ? 0xe3e8eb : n%14 ? 0xb4c4ce : 0x98a7b7,
+  metroGlass: (x,y,n) => (x+y*2+Math.floor(y/9))%34<5 ? 0x57747a
+    : y%32<13 ? 0x324959 : n%11 ? 0x243a49 : 0x314957,
+  officeBrick: masonry(8,4,[0xb96047,0xc27357,0xba654b,0xd18b65],0xa45848,0xd89272),
+  orangeTile: masonry(16,16,[0xff991b,0xf79022,0xffac2d,0xffa12f],0xd67419,0xffc04b),
+  pebbles: (x,y,n) => {
+    // 不规则卵石在生成贴图时一次性计算，远处由 mipmap 收束成柔和的深灰面。
+    let nearest = 100, second = 100, shade = 0, height = 0
+    for (let i=(x>>2)-1; i<=(x>>2)+1; i++) {
+      for (let j=(y>>2)-1; j<=(y>>2)+1; j++) {
+        const seed = hash(i&63,j&63)
+        const dx = x-i*4-0.3-(seed%8)*0.34, dy = y-j*4-0.3-((seed>>4)&7)*0.34
+        const d = dx*dx+1.28*dy*dy
+        if (d<nearest) {
+          second=nearest
+          nearest=d
+          shade=(seed>>8)&3
+          height=dy+dx*0.3
+        } else second=Math.min(second,d)
+      }
+    }
+    if (second-nearest<2.4 || nearest>7) return 0x414858
+    if (height < -0.96) return 0x515765
+    if (height > 0.94 && n%4) return 0xa1a29f
+    return [0x636675,0x747984,0x85868a,0x747472][shade]
+  },
+  granite: (x,y,n) => {
+    const seed = hash(x>>2,y>>2)
+    return n%9===0 ? 0x9e8c80 : n%7===0 ? 0xeee0c8 :
+      [0xcfbba6,0xc3af9d,0xd8c6ac,0xd0c0b1][seed%4]
+  },
+  alloy: (_x,y,n) => n%19===0 ? 0xb7c8d0 : y%8 ? 0xc5ced3 : 0xd5dadd,
+  silver: () => 0x9cabbc,
   shoreMask: shoreMask(),
   fanInlay: paving,
   hallBrick: (x,y,n) => {
@@ -318,6 +364,27 @@ export function makePixelMaterial() {
         float falloff = max(0.0, 1.0 - dot(p, p));
         return falloff * falloff;
       }
+      // 低位灯槽只影响林道附近。横向亮边、石面反光与树干上的光随同一排灯衰减。
+      vec3 pathGlow(vec3 p, vec3 albedo) {
+        float d = ${forestWalk.start.toFixed(2)} - p.z;
+        float x = p.x - ${forestWalk.x.toFixed(2)};
+        if (abs(x)>8. || d<0. || d>${(forestWalk.start-forestWalk.end+2).toFixed(2)} || p.y>5.) return vec3(0.);
+        float pitch = ${forestWalk.pitch.toFixed(2)};
+        float lastLight = ${(Math.floor((forestWalk.start-forestWalk.end)/forestWalk.pitch)).toFixed(1)};
+        float dz = d - clamp(floor(d/pitch+0.5),1.,lastLight)*pitch;
+        float floorLight = spill(vec3(x/2.45, (p.y+0.4)/1.9, dz/1.54));
+        float edge = 1.-smoothstep(0.0,0.45,abs(dz));
+        float pool = spill(vec3((abs(x)-1.56)/2.4,(p.y+0.4)/4.4,dz/2.55));
+        float sideLamp = spill(vec3((x-1.39)/1.04,(p.y+0.22)/0.76,dz/0.87));
+        float facing = max(0.,-sign(x)*vOutward.x);
+        float shaft = pool*(0.11+1.12*facing) + 0.18*spill(vec3(x/6.,(p.y+0.4)/4.6,0.));
+        vec3 tint = vec3(1.,0.39,0.082);
+        vec3 result = tint*(albedo+0.036)*(floorLight*(0.73+edge*1.96)+shaft);
+        result += tint*(0.52*sideLamp+0.10*edge*floorLight);
+        if (abs(vTile.z-${layerIndex.limewash}.0)<0.5) result*=0.54;
+        if (abs(vTile.z-${layerIndex.pathLight}.0)<0.5) result+=vec3(1.15,0.66,0.18);
+        return result;
+      }
       float warmLight(vec3 p) {
         float light = 0.0;
         for (int i = 0; i < ${sceneLamps.length}; ++i) {
@@ -335,6 +402,11 @@ export function makePixelMaterial() {
         // 南侧门窗和临水玻璃的光落在两段步道上。
         light += 0.27 * spill((p-vec3(111., 3., -46.)) / vec3(18., 9., 16.));
         light += 0.21 * spill((p-vec3(63., 2., 28.)) / vec3(12., 7., 21.));
+        light += 0.94 * spill((p-vec3(0., 2.2, ${ring.z.toFixed(2)})) / vec3(8., 10., 8.));
+        light += 0.78 * spill((p-vec3(19., 3., -386.)) / vec3(14., 13., 11.));
+        light += 0.66 * spill((p-vec3(-31., 2., -387.)) / vec3(12., 8., 9.));
+        light += 0.68 * spill((p-vec3(99., 2., -344.)) / vec3(12., 8., 15.));
+        light += 0.75 * spill((p-vec3(111., 2., -405.)) / vec3(10., 6., 7.));
         return light;
       }
 
@@ -437,6 +509,7 @@ export function makePixelMaterial() {
         totalEmissiveRadiance += texel.rgb * texel.a;
         if (isNight) {
           vec3 p = floor(vSite * ${density}.0 + 0.5) / ${density}.0;
+          totalEmissiveRadiance += pathGlow(p, diffuseColor.rgb) * (1.-0.38*snow);
           float warmth = warmLight(p) * (1.0-0.18*snow);
           if (vTile.z == ${layerIndex.deck}.0 && p.x > 78.) {
             // 桥和木道在暗处保留少许冷色天光，使踏步和水面分得开。
@@ -457,10 +530,11 @@ export function makePixelMaterial() {
           vec3 eye = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])
             : normalize(cameraPosition - vSite);
           bool stone = layer == ${layerIndex.paving}.0 || layer == ${layerIndex.plazaInlay}.0
+            || layer == ${layerIndex.pebbles}.0 || layer == ${layerIndex.forestStone}.0
             || layer == ${layerIndex.fanInlay}.0 || layer == ${layerIndex.hallBrick}.0 || layer == ${layerIndex.bankBrick}.0
             || layer == ${layerIndex.hallRoof}.0
             || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0 || layer == ${layerIndex.brickWalk}.0
-            || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0
+            || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0 || layer == ${layerIndex.metroStone}.0
             || layer == ${layerIndex.roof}.0 || layer == ${layerIndex.water}.0 || layer == ${layerIndex.deck}.0;
           if (vUp > 0.9 && stone) outgoingLight = wetSurface(outgoingLight, eye,
             layer == ${layerIndex.roof}.0 || layer == ${layerIndex.hallRoof}.0);
@@ -476,6 +550,16 @@ export function makePixelMaterial() {
           }
           float haze = isOrthographic ? 0.035 : 0.125 * smoothstep(18.0, 143.0, length(vViewPosition));
           outgoingLight = mix(outgoingLight, isNight ? vec3(0.054,0.092,0.17) : vec3(0.57,0.74,0.85), haze);
+        }
+        // 鸽翼用分档的天空反光，绕行时仍能读出金属折面。
+        if (abs(vTile.z-${layerIndex.silver}.0)<0.5 || abs(vTile.z-${layerIndex.alloy}.0)<0.5) {
+          vec3 n = normalize(vec3(vOutward.x,vUp,vOutward.y));
+          vec3 eyeDir = isOrthographic ? vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)
+                                      : normalize(cameraPosition-vSite);
+          float shine = reflect(-eyeDir,n).y;
+          float tone = shine>0.75 ? 1. : shine>0.24 ? 0.42 : 0.11;
+          vec3 sky = isNight ? vec3(0.26,0.34,0.54) : vec3(0.85,0.94,1.);
+          outgoingLight = outgoingLight*0.75+sky*tone*0.54*(1.-snow);
         }
         if (isSnowing)
           outgoingLight = winterLight(outgoingLight, floor(vTile.z+0.5), length(vViewPosition), snow, texel.g);
