@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
-import { eastEdge, forestWalk, gateZ, northEdge, ring, westEdge } from './layout'
+import { eastSite, forestWalk, gateZ, northEdge, ring, campusWest } from './layout'
 
-export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge' | 'ring' | 'gate' | 'garden' | 'forest'
+export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge' | 'ring' | 'gate' | 'garden' | 'forest' | 'trail' | 'eastGate' | 'overpass' | 'alumni' | 'south' | 'northwest'
 export type Request = { view: View; sequence: number }
 
 const poses = {
@@ -18,16 +18,22 @@ const poses = {
   ring: { target: [0, 1, ring.z], offset: [56, 98, -146], width: 108, height: 69, portrait: 98 },
   garden: { target: [118, 2, -158], offset: [-44, 76, -57], width: 93, height: 58, portrait: 68 },
   forest: { target: [forestWalk.x, 1.23, forestWalk.start-19.4], offset: [-0.085, 0.74, 17.6], width: 28, height: 17, portrait: 15 },
+  trail: { target: [forestWalk.x, 0.96, eastSite.schoolZ-16], offset: [-0.06, 0.88, 20.2], width: 29, height: 18, portrait: 16 },
+  eastGate: { target: [184, 1.5, eastSite.gateZ-13], offset: [91, 74, -55], width: 86, height: 56, portrait: 80 },
+  overpass: { target: [eastSite.mid-6, 2, eastSite.deckZ-5], offset: [19, 94, -123], width: 120, height: 70, portrait: 104 },
+  alumni: { target: [-107, 3, 61], offset: [-46, 140, 158], width: 161, height: 124, portrait: 103 },
+  south: { target: [-18, 4, 93], offset: [-22, 80, 125], width: 149, height: 89, portrait: 100 },
+  northwest: { target: [-184, 3, -344], offset: [30, 103, 167], width: 225, height: 123, portrait: 183 },
   gate: { target: [4, 3, gateZ+13], offset: [39, 72, -171], width: 129, height: 78, portrait: 113 },
 }
-const lower = new Vector3(westEdge+4, 0, northEdge+3)
-const upper = new Vector3(eastEdge-4, 25, 79)
+const lower = new Vector3(campusWest+4, 0, northEdge+3)
+const upper = new Vector3(eastSite.farEdge-4, 25, eastSite.south-4)
 
 function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void) {
   const pose = poses[view]
   // 两种投影共用一种拖动和缩放尺度。透视对照时改变焦距，避免推镜头穿进楼体。
   const orbit = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1260)
-  const inside = view === 'forest'
+  const inside = view === 'forest' || view === 'trail'
   const camera = view === 'front' || inside ? new PerspectiveCamera(45, 1, 0.4, 650) : orbit
   Object.assign(camera, { manual: true })
   const nav = new MapControls(orbit, element)
@@ -35,6 +41,9 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
   const offset = new Vector3(...pose.offset)
   if (view === 'avenue' && element.clientHeight > element.clientWidth) {
     offset.set(55, 285, -211)
+  }
+  if (view === 'northwest' && element.clientHeight > element.clientWidth) {
+    offset.set(172, 202, 19)
   }
   // 正交缩放由视锥控制。给扩场后的北口留足近裁面距离，正面透视仍沿用原距离。
   if (camera === orbit) offset.setLength(620)

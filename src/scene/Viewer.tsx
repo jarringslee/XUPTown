@@ -18,6 +18,12 @@ const views = [
   ['ring', '环岛', 'M12 2v3m0 14v3M2 12h3m14 0h3M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
   ['garden', '小园', 'M2 20h20M4 20V5h16v15M9 20a6 6 0 1 1 6 0'],
   ['forest', '林道', 'M3 21l6-8m12 8-6-8M12 4v6M6 2 2 10h8ZM6 10v5m12-13-4 8h8Zm0 8v5'],
+  ['trail', '林口', 'M3 20h18M6 17l5-7m7 7-5-7M4 4v8m16-8v8M2 7h4m12 0h4'],
+  ['eastGate', '东门', 'M2 20h20M4 20V6h9v14M3 6h11M7 10h3m6 10V8h4v12M14 16h2'],
+  ['overpass', '天桥', 'M2 5q10 10 20 0M2 19q10-10 20 0M7 9v6m10-6v6'],
+  ['alumni', '校友林', 'M2 20h20M7 20v-7m10 7v-6M7 3C5 3 2 8 2 11a5 5 0 0 0 10 0c0-3-3-8-5-8Zm7 5c1-2 2-3 3-3 2 0 5 5 5 7a5 5 0 0 1-8 4'],
+  ['south', '馆南', 'M2 20h20M6 20v-4m12 4v-4M6 6l-4 10h8Zm12 0-4 10h8ZM4 4h16M12 4v8'],
+  ['northwest', '西北角', 'M2 21h20M4 21V5h10v16M14 9h6v12M7 9h4m-4 4h4m-3 8v-4h2v4m7-8h1m-1 4h1'],
   ['gate', '北门', 'M2 21h20M4 21V10h5v11m6 0V8h5v13M16 8V3h3v5M3 10h7m4-2h7M9 14h6'],
 ] as const
 const weatherLabels = { clear: '晴', rain: '雨', snow: '雪' } as const

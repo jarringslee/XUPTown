@@ -78,11 +78,11 @@ export function Site({ trees, pixel, environment, economy, paused }: {
     <>
       {pixel ? <primitive object={sky} attach="background" /> : <color attach="background" args={['#c2dce8']} />}
       <hemisphereLight args={[light.sky, light.ground, light.ambient]} />
-      <directionalLight position={[166.5, 252, -150.75]} color={light.key} intensity={light.intensity}
-        castShadow shadow-mapSize={[2816,2304]}
-        shadow-camera-left={-134} shadow-camera-right={396}
-        shadow-camera-top={100} shadow-camera-bottom={-320}
-        shadow-camera-near={10} shadow-camera-far={438}
+      <directionalLight position={[199.8, 302.4, -180.9]} color={light.key} intensity={light.intensity}
+        castShadow shadow-mapSize={[3840,2880]}
+        shadow-camera-left={-302} shadow-camera-right={505}
+        shadow-camera-top={181} shadow-camera-bottom={-381}
+        shadow-camera-near={10} shadow-camera-far={568}
         shadow-normalBias={0.07} shadow-bias={-0.00017} shadow-radius={2} />
       <mesh geometry={site} material={material} castShadow receiveShadow />
       <mesh geometry={vegetation} material={material} castShadow receiveShadow visible={trees} />

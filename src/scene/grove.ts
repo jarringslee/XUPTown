@@ -78,7 +78,7 @@ export function cedar(b:ModelBuilder,x:number,turf:number,z:number,k:number){
 }
 
 // 长道 007、013：林内树冠单独合批，雪天保留刷白的树干与两级分叉。
-export function groveTree(b: ModelBuilder, x: number, y: number, z: number, size: number) {
+export function groveTree(b: ModelBuilder, x: number, y: number, z: number, size: number, site: 'park' | 'belt' = 'park') {
   const rand = variation(x,z)
   const point = (u: number,h: number,v: number) =>
     new Vector3(x+u*size, y+h*size, z+v*size)
@@ -102,9 +102,36 @@ export function groveTree(b: ModelBuilder, x: number, y: number, z: number, size
     const p = point(dx*1.35,h,dz*1.35)
     b.crown(i%2 ? 'foliage' : 'leaf',p.x,p.y,p.z,2.15*size,1.95*size,2.12*size,a,true)
   }
-  b.crown('leaf',x,y+6.25*size,z,2.8*size,2*size,2.7*size,phase,true)
-  if (b.pixel) b.crown(rand()<0.64 ? 'leafSun' : 'leaf',
+  // 校界林带树冠相接，只有少数树梢露出亮色。
+  const dense = site === 'belt'
+  b.crown(dense ? 'foliage' : 'leaf',x,y+6.25*size,z,2.8*size,2*size,2.7*size,phase,true)
+  if (b.pixel) b.crown(rand()<(dense ? 0.10 : 0.64) ? 'leafSun' : 'leaf',
     x+0.58*size,y+7.19*size,z-0.4*size,1.87*size,1.33*size,1.94*size,phase+1,true)
+}
+
+// 校友林 01–09，馆南 12–16。白干往上收尖，雪天露出主梢和交替向上的侧枝。
+export function uprightTree(b:ModelBuilder,x:number,y:number,z:number,k:number,slender=false) {
+  const rand=variation(x,z)
+  const r=k*(slender?0.89:1.07)
+  const yaw=rand()*Math.PI
+  const point=(a:number,h:number,d:number)=>new Vector3(x+r*d*Math.cos(a),y+k*h,z+r*d*Math.sin(a))
+  b.cylinder('bark',x,y+5.75*k,z,0.043,0.227*r,11.5*k,6)
+  if(b.pixel)b.cylinder('limewash',x,y+0.65,z,0.214*r,0.239*r,1.30,6)
+  for(let i=0;i<8;i++){
+    const a=yaw+2.4*i
+    const h=3.05+i*0.86+rand()*0.35
+    const length=1.95-0.096*i
+    const joint=point(a,h+0.67,length*0.73)
+    branch(b,point(a,h,0),joint,k*0.45)
+    branch(b,joint,point(a+0.1,h+1.69,length),0.25*k)
+    if(i%2===0)branch(b,joint,point(a-0.45,h+1.42,length*1.1),0.19*k)
+    if(i>=5)continue
+    const p=point(a,5.67+i*0.64,0.96)
+    b.crown(i%2?'leaf':'foliage',p.x,p.y,p.z,1.51*r,2.23*k,1.42*r,a,true)
+  }
+  b.crown('leaf',x,y+8.88*k,z,1.91*r,2.7*k,1.83*r,yaw,true)
+  b.crown(b.pixel&&!slender&&rand()<0.82?'leafSun':'leaf',
+      x+0.24*r,y+10.26*k,z-0.17*r,1.42*r,1.89*k,1.48*r,yaw+1,true)
 }
 
 // 馆 001 与湖 002：岸边的柳树。枝条下垂的长短由树的位置确定。

@@ -1,6 +1,7 @@
 import type { ModelBuilder } from './model'
-import { eastCorner, northEdge, westEdge, yardY, ringJoin, groundBed, walkY, type PlanPoint as P } from './layout'
+import { eastCorner, eastFenceX, campusWest, northEdge, westCornerPost, yardY, ringJoin, groundBed, walkY, type PlanPoint as P } from './layout'
 import { ringRim } from './roundabout'
+import { parkingPoint } from './northParking'
 import { northGate } from './northGate'
 import { offices } from './offices'
 import { northGardens } from './northGardens'
@@ -8,11 +9,24 @@ import { groveTree } from './grove'
 
 const roadY = walkY-0.15
 
-// 东段从转盘东口沿林间车道到步道尽头。南侧人行道给下一片场地留边。
-const curve:P[] = [[45.15,-263],[58,-261],[74,-255],[93,-246],[111,-236],[125,-231],[137,-227]]
+// 过街口两边共用同一个斜截面，弯道的中线、两侧步道和绿地在此对齐。
 export const outer:P[] = [ringRim[0],[57,-254],[72,-248],[90,-239],[109,-229],[124,-224],[137,-220]]
+export const nextBend:P=[144,-215]
+export function roadJoin(distance:number):P{
+  const [x,z]=outer.at(-1)!, [u,v]=outer.at(-2)!
+  const dx=nextBend[0]-u,dz=nextBend[1]-v
+  const k=distance/Math.hypot(dx,dz)
+  return [x+dz*k,z-dx*k]
+}
+const curve:P[] = [[45.15,-263],[58,-261],[74,-255],[93,-246],[111,-236],[125,-231],roadJoin(7)]
+// 西缘沿教学楼前预留路口绕行，等 A、B 楼接入时沿同一条边续铺。
+export const westRim:P[] = [
+  [-88,-302],[-106,-305],[-117,-315],[-132,-349],[-162,-337],[-202,-322],
+  [-224,-318],[-228,-314],[-212,-285],[-194,-261],[-277,-261],
+  [campusWest,westCornerPost[1]],[campusWest,northEdge],
+]
 export const northBoundary:P[] = [
-  [-88,-302],[-95,-309],[-116,-364],[westEdge,-375],[westEdge,northEdge],
+  ...westRim,
   [174,northEdge],[186,-410],[193,-400],eastCorner,
 ]
 
@@ -35,17 +49,18 @@ function inset(points:P[],distance:number,closed=true) {
   })
 }
 
-const ringPath:P[]=[[135,-234],[114,-242]]
+const ringPath:P[]=[[130,-235.6],[114,-242]]
 const plots:P[][]=[
-  // 西侧两块，之间留通向教学区的斜路。
-  [[-108,-395],[-66,-395],[-55,-364],[-55,-358],[-83,-328],[-88,-329],[-102,-362]],
+  // 西侧林地退到停车场东侧人行道，保留通往双环花园的斜路。
+  [[-108,-395],[-66,-395],[-55,-364],[-55,-358],[-80,-331],
+    parkingPoint(59,15.6),parkingPoint(1,15.6)],
   [[-82,-317],[-51,-354],[-46,-355],[-16,-342],[-11.15,-336],[-11.15,-315],[-18,-305],[-26,-303],[-36,-295],[-39,-293]],
   // 行政楼前分岔的三角树带。
   [[55,-359],[61,-375],[66,-378],[96,-378],[96,-362],[85,-360],[68,-354],[57,-355]],
   // 进校左手的草坪，北侧靠西的大屏、东侧附楼南面的林间道都位于这一片。
   [[11.15,-315],[11.15,-336],[14,-340],[44,-351],[61,-353],[69,-352],[71,-343],[73,-322],[84,-308],
    [93,-306],[104,-308],[117,-312],[153,-320],[166,-331],[166,-363],[153,-371],[138,-373],[134,-380],[180,-379],
-   [188,-382],[196,-231],[151,-229],...ringPath,[94,-252],[76,-261],[60,-267],[47,-270],
+   [eastFenceX(-382),-382],eastCorner,roadJoin(14),roadJoin(11.2),...ringPath,[94,-252],[76,-261],[60,-267],[47,-270],
    [43,-280],[34,-295],[24,-302],[18,-305]],
 ]
 
@@ -57,6 +72,10 @@ lawns[2].splice(3,1,[96,-375.2],[106,-378],[112,-378],[112,-374.8],[107.7,-374.8
 lawns[3].splice(6,12,[72.5,-335],[77,-320],[83,-314],[92.5,-311],[92.5,-321],[94.9,-321],
   [111,-320],[131,-316],[149,-319],[162,-330],[162,-346],[121.7,-346],[121.7,-374.8],
   [117.4,-374.8],[117.4,-378],[124,-378],[139,-377])
+
+// 只在停车场和环道侧留人行道。铁栏内侧与林道北面都是连续草地。
+const border:P=[eastFenceX(-379),-379]
+lawns[3].splice(24,4,border,eastCorner,roadJoin(14))
 
 // 47、48：南端两侧分别求与人行道内缘的交点，砖路不盖住灰砖和黄路缘。
 const [[ax,az],[bx,bz]]=ringPath
@@ -73,12 +92,12 @@ function walkEdge(offset:number) {
   return edge
 }
 export function northCampus(b:ModelBuilder) {
-  b.slab('road',[...northBoundary,...outer.slice(1).reverse(),...ringRim],groundBed,roadY)
+  b.slab('road',[...northBoundary,roadJoin(14),...outer.slice(1).reverse(),...ringRim],groundBed,roadY)
   // 广场和车道分开铺。校外沿街留一条人行道，东侧停车场不与 B 口相通。
-  b.slab('paving',[[-116,-408],[185,-408],[189,-402],[189,-375],[173,-369],[158,-370],
+  b.slab('paving',[[-108,-408],[185,-408],[189,-402],[189,-375],[173,-369],[158,-370],
     [159,-360],[170,-350],[169,-330],[155,-318],[100,-305],[74,-305],[59,-347],[15,-339],
-    [9,-334],[-9,-334],[-16,-340],[-64,-357],[-69,-387],[-105,-388],[-116,-394]],roadY,yardY)
-  for(const [x,width] of [[-70.5,93],[104.5,161]])b.box('stone',x,walkY-0.085,-403.8,width,0.17,8.1)
+    [9,-334],[-9,-334],[-16,-340],[-64,-357],[-69,-387],[-104,-393],[-108,-395]],roadY,yardY)
+  for(const [x,width] of [[(campusWest-24)/2,-24-campusWest],[104.5,161]])b.box('stone',x,walkY-0.085,-403.8,width,0.17,8.1)
   b.box('paving',0,yardY+0.008,-403.8,48,0.016,8.1)
   for(const side of [-1,1]) {
     b.box('paving',side*10.075,walkY-0.08,(ringJoin-338)/2,2.15,0.16,338+ringJoin)
@@ -86,11 +105,14 @@ export function northCampus(b:ModelBuilder) {
   }
   for(const points of plots) {
     b.slab(b.pixel?'brass':'stone',points,roadY,walkY)
-    b.slab(b.pixel?'bankBrick':'paving',inset(points,0.22),walkY,walkY+0.027)
+    const inner=inset(points,0.22)
+    if(points===plots[3])inner.splice(21,2,roadJoin(14),roadJoin(11.42))
+    b.slab(b.pixel?'bankBrick':'paving',inner,walkY,walkY+0.027)
   }
   for(const lawn of lawns) b.slab('grass',lawn,roadY,walkY+0.09)
   // 林地沿车道的另一侧。支路中心线逐段共用弯道方向。
   const rim=outer.map(([x,z],i):P=>i?[x,z-2.8]:ringRim[1])
+  rim[rim.length-1]=roadJoin(2.8)
   b.slab('paving',[...outer,...rim.reverse()],roadY,walkY)
   // 47–51：南侧人行道也有树池，下一段环路复用这排树。
   outer.slice(1).forEach(([x,z],i)=>{
@@ -102,11 +124,7 @@ export function northCampus(b:ModelBuilder) {
       groveTree(b,px,walkY+0.028,pz,1.02+0.1*Math.sin(px))
     }
   })
-  // 西缘保留通向教学楼的人行道与树列。
-  b.slab('paving',[[-118,-386],[-116,-364],[-95,-309],[-92,-313],[-112,-365],[-114,-386]],roadY,walkY)
-  for(let i=0;i<7;i++)groveTree(b,-113+2.8*i,walkY,-362+7.36*i,1.03)
-  for (const line of [curve, [[-38,-286],[-65,-299],[-88,-315]], [[-88,-315],[-74,-334],[-51,-357]],
-    [[-88,-315],[-107,-361],[-111,-385]]] as P[][]) {
+  for (const line of [curve, [[-38,-286],[-65,-299],[-88,-315]], [[-88,-315],[-74,-334],[-51,-357]]] as P[][]) {
     line.slice(1).forEach(([x,z],i)=>b.panel(b.pixel?'brass':'trim',...line[i],x,z,roadY,roadY+0.024,0.15))
   }
   for(const [x,z] of [[0,-330],[0,-311]]) for(let i=-7;i<=7;i++)

@@ -1,5 +1,5 @@
 import { cedar, groveTree, tree } from './grove'
-import { walkY, yardY, type PlanPoint as P } from './layout'
+import { groveLimit, walkY, yardY, type PlanPoint as P } from './layout'
 import type { ModelBuilder } from './model'
 import { motto, mottoCenter } from './gardenMotto'
 
@@ -66,13 +66,14 @@ export function northGardens(b:ModelBuilder,plots:P[][],walk:P[]){
   const roots:P[]=[]
   function plant(p:P,k:number,kind:'pine'|'green'|'bare'){
     const [x,z]=p
+    // 连续的校界林带由 forestPath 排列，草坪散植也避开楼南弧阶。
+    if(x>=groveLimit(z) || (x>99 && x<164 && z>=-330 && z< -312))return
     if(!plots.some(poly=>inside(p,poly))||!clear(p,walk,3.2))return
     if(roots.some(([u,v])=>Math.hypot(x-u,z-v)<4.2))return
     if(stones.some(line=>!clear(p,line,2.6)))return
     if(x<0 && (Math.hypot(x-garden[0],z-garden[1])<9.6 || Math.hypot(x+41,z+321)<3))return
     if(Math.hypot(x-mottoCenter[0],z-mottoCenter[1])<7 || (x>98 && x<126 && z< -345))return
     if(x>27 && x<44 && z< -329 || x>60 && x<93 && z< -307 && z> -350)return
-    if(x>99 && x<167 && z> -323 && z< -312)return
     roots.push(p)
     if(kind==='pine') cedar(b,x,turf,z,k)
     else if(kind==='green') tree(b,x,turf,z,k,true)
@@ -97,6 +98,8 @@ export function northGardens(b:ModelBuilder,plots:P[][],walk:P[]){
       }
     }
   }
+  // 分开固定散植的种子，调整边缘树列时不移动其他区域的树。
+  seed=3449918779
   for(let x=-108;x<199;x+=6.8) for(let z=-391;z< -230;z+=6.7){
     const p:P=[x+rand()*3.8,z+rand()*3.8]
     const dense=x>151 || z< -354 || (x>119 && z< -275)

@@ -13,9 +13,28 @@ function southEdge(run:number) {
   return edge
 }
 
+// 主楼南面实拍 010。按弧长分灯位，避开西侧直段和尽头的楼角。
+const base=walkY+0.6
+function lampsOnArc(){
+  const rim=southEdge(-0.66).slice(0,-1)
+  const lengths=[0]
+  for(let i=1;i<rim.length;i++){
+    const [x,z]=rim[i-1], [a,c]=rim[i]
+    lengths.push(lengths[i-1]+Math.hypot(a-x,c-z))
+  }
+  const run=lengths.at(-1)!
+  return Array.from({length:14},(_,j)=>{
+    const distance=2.2+(run-3.5)*j/13
+    const i=lengths.findIndex(d=>d>=distance)
+    const [x,z]=rim[i-1], [a,c]=rim[i]
+    const t=(distance-lengths[i-1])/(lengths[i]-lengths[i-1])
+    return {x:x+t*(a-x),y:base+2.73,z:z+t*(c-z)}
+  })
+}
+export const officeLamps=lampsOnArc()
+
 // 33–43。长楼在东，附楼在西，二层蓝窗连廊横跨楼南小路。
 export function offices(b:ModelBuilder){
-  const base = walkY+0.6
   const cream = b.pixel?'porcelain':'wall'
   const brick = b.pixel?'officeBrick':'stone'
   const front = -346, back = -330, west = 103, east = 162
@@ -28,6 +47,12 @@ export function offices(b:ModelBuilder){
     b.slab('stone',[[94.9,-330],...southEdge(i*0.47)],yardY,base-i*0.164)
   for(let i=0;i<5;i++){
     b.box('stone',87.6,yardY+0.0715*(5-i),-347-i*0.45,26,0.143*(5-i),0.48)
+  }
+  for(const {x,y,z} of officeLamps){
+    b.cylinder('shadow',x,base+0.07,z,0.19,0.21,0.14,8)
+    b.cylinder(b.pixel?'rock':'metal',x,base+1.25,z,0.14,0.15,2.5,10)
+    b.cylinder(b.pixel?'brass':'roof',x,y-0.24,z,0.15,0.114,0.14,8)
+    b.crown(b.pixel?'lamp':'trim',x,y,z,0.249,0.249,0.249,0)
   }
   b.box('wall',132.5,base+height/2,-338,59,height,16)
   b.box('roof',132.5,base+height+0.1,-338,59.5,0.25,16.5)

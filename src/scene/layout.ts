@@ -55,7 +55,11 @@ export const ringJoin = ring.z-ring.roadRadius-ring.northRun
 // 北门街沿和东侧林地的边界独立于环岛短路、人工湖局部轮廓。
 export const northEdge = -414
 export const eastEdge = 203
-export const westEdge = -119
+// 红砖校界止于西北角，普通铁栏沿西侧外街略向东收。
+export const campusWest = -282
+export const westCornerPost: PlanPoint = [-280,-399.62]
+export const westFenceEnd: PlanPoint = [-275,-261]
+export const westGateX = -242
 export const gateZ = -382
 export const gateLamps = [-1,1].flatMap(side => [
   { x: side*10.15, z:-319 }, { x: side*10.15, z:-335 },
@@ -91,10 +95,20 @@ export function westBoundary(distance: number) {
   return field.w + (distance - groveStart) * 0.405
 }
 export const westCorner: PlanPoint = [westBoundary(0), 0]
-// 图书馆南路仍到 X=92，湖湾外另留一圈林地。镜头和雨雪遮挡用整块场地的东界。
-export const parkEdge = 174
 export const lawnJoin: PlanPoint = [field.e, 60]
-// 东侧直林带暂止于湖湾外缘，给下一段东门与天桥留接点。
+// 以市政道路中心为对称轴，校园与社会引道分别落在校界内外。原校界不随镜头扩展。
+export const eastSite = {
+  mid:236, deckZ:68, schoolX:197, schoolZ:96.2, publicX:210, publicZ:29,
+  gateZ:118, farFence:269, farEdge:288, south:134,
+} as const
+export const eastYard = {west:130, east:181, north:65, south:101, entryZ:78} as const
+// 校友林西边与长道外的斜向人行道共线。南侧两条路缘与东门大道对齐。
+export const librarySouth = {
+  east: -78, rear: 84, rampEnd: field.s, crossX: -3, roadWidth: 9.8,
+  kerb: eastSite.gateZ-4.8, farKerb: eastSite.gateZ+4.8,
+} as const
+export const collegeSide = (z: number) => westBoundary(-z)-librarySouth.roadWidth
+// start 为前三批石板和灯槽的定位基准，向南接长时保留旧段的节距和相位。
 export const forestWalk = { x: 192, start: -35, end: -108, pitch: 3.2, width: 2.36 }
 // d 从扇形广场向环道增加，side 朝月洞门一侧为正。
 const gardenDx=70, gardenDz=-87
@@ -103,10 +117,13 @@ export function gardenWalkPoint(d:number,side=0): PlanPoint {
   return [67+(gardenDx*d-gardenDz*side)/gardenWalkLength, -134+(gardenDz*d+gardenDx*side)/gardenWalkLength]
 }
 export const eastCorner: PlanPoint = [eastEdge,-221]
-export const forestEdge: PlanPoint[] = [[eastEdge,-32],[197,-25],[parkEdge,-19]]
-export const eastBoundary: PlanPoint[] = [
-  [163,10], [148,34], [125,57], [101,75], [field.e,76],
-]
+// 东北角砖柱到环道外侧为斜向铁栏，草地边线和林带树列都随栏线转向。
+export const brickCorner: PlanPoint = [188,-393]
+export function eastFenceX(z:number) {
+  const [x0,z0]=brickCorner
+  return x0+(eastCorner[0]-x0)*Math.min(1,(z-z0)/(eastCorner[1]-z0))
+}
+export const groveLimit=(z:number)=>eastFenceX(z)-22.5
 export const groundBed = -0.92
 export const lakeLevel = -0.77
 

@@ -7,6 +7,7 @@ import type { ModelBuilder } from './model'
 const plazaY = walkY+0.09
 const crest = walkY+1.08
 const upperY = crest+0.09
+const galleryStart: P = [137.6,-175.6]
 
 function stones(b: ModelBuilder, [x,z]: P, [u,v]: P, width: number, y = walkY) {
   const dx = u-x, dz = v-z, length = Math.hypot(dx,dz)
@@ -152,9 +153,10 @@ function gardenWalls(b: ModelBuilder) {
 function hillside(b: ModelBuilder) {
   const slope: [P,P][] = [
     [p(60,11.4),p(60,15.4)],[p(83,11.4),p(80,15.4)],
-    [[136,-193],[134,-186]],[[145,-188],[140,-181]],[[150,-177],[142,-175]],
-    [[156,-152],[144,-153]],[[160,-140],[142,-146]],[[142,-134],[138,-144]],
-    [[127,-141],[134,-147]],[[122,-152],[132,-154]],[[122,-163.4],[132,-163.4]],
+    [[136,-193],[134,-186]],[[145,-188],[140,-181]],[[150,-177],[149.5,-174]],
+    // 坡顶在廊架转折和两座亭台下展宽，坡脚仍接原有广场、竹丛和林带。
+    [[156,-152],[149.7,-152]],[[160,-140],[149.35,-146]],[[142,-134],[138,-144]],
+    [[127,-141],[125.4,-146.2]],[[122,-152],[125.4,-152]],[[122,-163.4],[132,-163.4]],
     [[123.2,-164],[133.2,-164]],[[122,-164.6],[132,-164.6]],[[122,-169],[132,-169]],
     [[119,-169.75],[123,-172]],[[116,-170],[119,-170.5]],
   ]
@@ -174,42 +176,72 @@ function hillside(b: ModelBuilder) {
   b.panel('paving',...p(63,15.4),...p(63,18.5),crest,upperY,4.2)
   stones(b,p(65.1,17),p(76,17.8),1.8,crest)
   b.panel('paving',...p(77.3,16.5),...p(77.3,19.1),crest,upperY,2.6)
-  stones(b,p(77.3,19.1),[137.6,-175.6],1.85,crest)
+  stones(b,p(77.3,19.1),galleryStart,1.85,crest)
   for (let i=0; i<8; i++) {
     const y = plazaY+(i+1)*(crest-walkY)/8
     for (const z of [-162,-166]) b.box(stairs,122.625+i*1.25,y-0.126,z,0.99,0.252,1.78)
   }
   b.box('paving',134,crest-0.025,-164,4,0.23,6.62)
+  stones(b,[136,-164],[142.5,-167.4],1.58,crest)
+  stones(b,[132.8,-160.69],[128.6,-151.7],1.47,crest)
 
   // 树脚直接在同一条坡线上取高，避免斜坡下悬空。
-  for (const [i,t] of [[1,0.57],[2,0.38],[3,0.69],[4,0.43],[5,0.67],[6,0.37],[7,0.64],[8,0.44],[9,0.52],[13,0.75]]) {
+  for (const [i,t] of [[1,0.57],[2,0.38],[3,0.69],[4,0.43],[5,0.36],[6,0.37],[7,0.64],[8,0.44],[9,0.13],[13,0.75]]) {
     const [[x,z],[u,v]] = slope[i]
-    const plant = i%3===0 ? tree : groveTree
-    plant(b,x+t*(u-x),walkY+t*(crest-walkY)-0.06,z+t*(v-z),0.99+0.16*Math.cos(i),true)
+    const px=x+t*(u-x), py=walkY+t*(crest-walkY)-0.06, pz=z+t*(v-z)
+    const k=0.99+0.16*Math.cos(i)
+    if(i%3===0)tree(b,px,py,pz,k,true)
+    else groveTree(b,px,py,pz,k)
   }
 }
 
-// 26 的木格栅长廊与 29、31 里的小顶暂作两处，廊下坐凳朝向坡下。
+// 26 的透空木格栅。两段廊架折转 45°，共用角平分线上的一对柱，石坪、梁和椽都接到同一截面。
 function pergola(b: ModelBuilder) {
   const wood = b.pixel?'grille':'deck'
-  b.box(b.pixel?'granite':'seam',138,crest+0.045,-165,4,0.09,21.2)
-  for (const x of [136.28,139.72]) {
-    b.box(wood,x,upperY+3.11,-165,0.23,0.28,21.36)
-    for (let i=0; i<6; i++) {
-      const z = -155-4*i
-      b.box(wood,x,upperY+1.5,z,0.22,3,0.22)
-      b.box('stone',x,upperY+0.21,z,0.33,0.42,0.33)
-      if (i<5) b.panel(wood,x,z,x,z-0.73,upperY+2.23,upperY+2.41,0.12,0.68)
-      if (i>0) b.panel(wood,x,z,x,z+0.73,upperY+2.23,upperY+2.41,0.12,0.68)
+  const section = (offset:number):P[] => {
+    const s=offset*Math.SQRT1_2
+    return [
+      [galleryStart[0]+s,galleryStart[1]-s],
+      [146.4+offset,-166.8-offset*Math.tan(Math.PI/8)],
+      [146.4+offset,-155.8],
+    ]
+  }
+  const strip=(left:number,right:number)=>[...section(left),...section(right).reverse()]
+  b.slab(b.pixel?'granite':'seam',strip(-2,2),crest,upperY)
+  for (const r of [-1.72,1.72]) {
+    b.slab(wood,strip(r-0.115,r+0.115),upperY+2.97,upperY+3.25)
+  }
+  for (let run=0;run<2;run++) {
+    const at=(t:number,r:number):P=>{
+      const line=section(r)
+      const [x,z]=line[run], [u,v]=line[run+1]
+      return [x+t*(u-x),z+t*(v-z)]
+    }
+    for (const r of [-1.72,1.72]) for (let i=0;i<=3;i++) {
+      // 两端各留一段出檐，让柱础完全落在铺石上。
+      const t=(run===0 ? 0.03 : 0)+0.97*i/3, [x,z]=at(t,r)
+      if (!run || i) {
+        b.box(wood,x,upperY+1.5,z,0.22,3,0.22)
+        b.box('stone',x,upperY+0.21,z,0.33,0.42,0.33)
+      }
+      for (const side of [-1,1]) if (i+side>=0 && i+side<=3) {
+        b.panel(wood,x,z,...at(t+0.064*side,r),upperY+2.23,upperY+2.41,0.12,0.68)
+      }
+    }
+    const count=run?14:16
+    for (let i=run;i<=count;i++) {
+      b.panel('deck',...at(i/count,-2.42),...at(i/count,2.42),upperY+3.245,upperY+3.435,0.18)
+    }
+    b.panel('deck',...at(0.15,1.21),...at(0.85,1.21),upperY+0.445,upperY+0.575,0.69)
+    for (const t of [0.18,0.5,0.82]) {
+      b.panel(wood,...at(t,0.96),...at(t,1.46),upperY,upperY+0.46,0.19)
     }
   }
-  for (let i=0; i<28; i++) b.box('deck',138,upperY+3.34,-154.47-0.78*i,4.84,0.19,0.18)
-  for (const z of [-159,-171]) {
-    b.box('deck',139.21,upperY+0.51,z,0.69,0.13,7.3)
-    for (const dz of [-3,0,3]) b.box(wood,139.21,upperY+0.23,z+dz,0.49,0.46,0.19)
-  }
-  stones(b,[138,-154.4],[138,-151.8],1.9,crest)
-  const cx = 138, cz = -149.5
+  stones(b,[146.4,-155.8],[146.4,-154.3],1.9,crest)
+}
+
+function pavilion(b:ModelBuilder,cx:number,cz:number) {
+  const wood=b.pixel?'grille':'deck'
   b.box('stone',cx,crest+0.07,cz,4.61,0.14,4.61)
   const corners = [[1,1],[1,-1],[-1,-1],[-1,1]]
   const roofPoint = ([u,v]: number[], r: number, h: number) =>
@@ -223,9 +255,18 @@ function pergola(b: ModelBuilder) {
   b.box(wood,cx,crest+3.15,cz,4.76,0.2,4.76)
   b.box('roof',cx,crest+3.29,cz,5.62,0.14,5.62)
   b.box('metal',cx,crest+4.84,cz,0.65,0.26,0.65)
-  for (let i=0; i<6; i++) {
-    b.box(b.pixel?'metroStone':'stone',134.1,crest+1.34,-149.8-i*1.9,0.47,2.68,0.47)
+}
+
+// 25 的灰石方柱。保留坡顶原有一列，另补踏石旁三根和月洞门外平台两根。
+function stonePosts(b:ModelBuilder) {
+  const post=(x:number,y:number,z:number)=>{
+    b.box(b.pixel?'metroStone':'stone',x,y+1.34,z,0.47,2.68,0.47)
   }
+  for (let i=0;i<6;i++) post(134.1,crest,-149.8-i*1.9)
+  post(138.2,crest,-178.3)
+  post(132.4,crest,-176.6)
+  post(129.2,crest,-179.8)
+  for (const x of [111.05,113.95]) post(x,plazaY,-148.65)
 }
 
 export function hallGarden(b: ModelBuilder) {
@@ -234,6 +275,9 @@ export function hallGarden(b: ModelBuilder) {
   gardenWalls(b)
   hillside(b)
   pergola(b)
+  pavilion(b,146.4,-152)
+  pavilion(b,128.5,-149.4)
+  stonePosts(b)
   // 树列靠边成组，广场向南可从竹丛和树干之间望回月洞门。
   for (const [x,z] of [
     [77,-138],[84,-142],[94,-138],[98,-141],[106,-137],[108.5,-142],[111.7,-145.6],
@@ -241,8 +285,8 @@ export function hallGarden(b: ModelBuilder) {
     [110,-170.2],[121.4,-151],[133,-136.5],[137,-135.7],[155,-136],[160,-144],
     [113,-184],[118,-190],[132,-195],[131,-199],[138,-196],
   ]) groveTree(b,x,walkY,z,0.9+0.19*Math.sin(x+z*0.93))
-  for (const [x,z] of [[82,-137],[89,-137],[101.9,-137.7],[112,-137],[126,-145],[149,-135.1],[127,-198]]) {
+  for (const [x,z] of [[82,-137],[89,-137],[101.9,-137.7],[112,-137],[149,-135.1],[127,-198]]) {
     tree(b,x,walkY,z,1.14+0.15*Math.cos(x),true)
   }
-  for (const [x,z] of [[127,-176],[135,-183],[143,-150]]) tree(b,x,crest,z,0.96,true)
+  for (const [x,z] of [[125,-174],[135,-183],[139,-151]]) tree(b,x,crest,z,0.96,true)
 }

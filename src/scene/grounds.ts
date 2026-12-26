@@ -4,23 +4,28 @@ import { promenade } from './avenue'
 import { avenueGardens } from './avenueGardens'
 import { roundabout, ringSides } from './roundabout'
 import { eastCampus, lawnEdge } from './eastCampus'
+import { lakeRoad, rearLawn, shoreEdge } from './lakeRoad'
+import { eastGate } from './eastGate'
+import { cityStreet } from './cityStreet'
+import { overpass } from './overpass'
+import { alumniCourt } from './alumniCourt'
 import { hallGarden } from './hallGarden'
-import { northBoundary, northCampus, outer as northVerge } from './northCampus'
+import { northwest } from './northwest'
+import { westRim, northCampus, outer as northVerge } from './northCampus'
 import { waterfront } from './waterfront'
 import { lake } from './lake'
 import { parkShore } from './lakePlan'
 import { fanPlaza } from './fanPlaza'
 import type { Finish } from './pixelTiles'
 import {
-  avenue, bank, courtRoadY, crossing, eastBoundary, forestEdge, field, gateLamps, groundBed as bed, inlet,
-  junctions, lampHeight, lawnJoin, pathLamps, pierFoot, pierPoint, ringLamps, turnIn, walkY, wallEnd, westBoundary, westCorner,
+  avenue, bank, collegeSide, librarySouth, courtRoadY, crossing, eastSite, northEdge, field, gateLamps, groundBed as bed, inlet,
+  junctions, lampHeight, pathLamps, pierFoot, pierPoint, ringLamps, turnIn, walkY, wallEnd, westBoundary, westCorner,
 } from './layout'
 
 const halfPath = avenue.halfWidth
 const plazaEdge = -avenue.start
 
 type Point = [number, number]
-const roadWidth = 8
 const southEdge = 76
 const westEdge = -70
 const eastStart = 18
@@ -30,10 +35,12 @@ const wingCorner: Point[] = [
 ]
 
 function plinth(b: ModelBuilder) {
-  const { w, e, s, n, cut } = field
+  const { n } = field
   const base: Point[] = [
-    [w,0], westCorner, [westBoundary(-n),n], ...ringSides.west, ...northBoundary, ...forestEdge, ...eastBoundary,
-    [e,s-cut], [e-cut,s], [w+cut,s], [w,s-cut],
+    [collegeSide(plazaEdge),plazaEdge], [westBoundary(avenue.start),plazaEdge], [westBoundary(-n),n], ...ringSides.west, ...westRim,
+    [eastSite.farEdge,northEdge], [eastSite.farEdge,eastSite.south], [40,eastSite.south],
+    [collegeSide(librarySouth.farKerb),eastSite.south],
+    [collegeSide(librarySouth.farKerb),librarySouth.farKerb],
   ]
   const outline = (inset: number) =>
     offsetRoad([base[base.length-1], ...base, base[0]], 1-inset).slice(1,-1)
@@ -62,31 +69,35 @@ function offsetRoad(edge: Point[], distance: number): Point[] {
 
 function court(b: ModelBuilder) {
   // 道路在馆东让出石岸和湖面。西侧、南侧沿用原来的道路宽度。
-  const { w, e, s, cut } = field
+  const { east, rear } = librarySouth
   const edge: Point[] = [
-    [e, southEdge], [westEdge + 4, southEdge],
+    [42, southEdge], [westEdge + 4, southEdge],
     [westEdge, southEdge - 4], [westEdge, 0],
   ]
-  const outer = offsetRoad(edge, roadWidth)
-  const perimeter: Point[] = [[e, s - cut], [e - cut, s], [w + cut, s], [w, s - cut]]
+  const perimeter: Point[] = [[41,rear], [east,rear]]
   b.slab('road', [
-    [w, 0], westCorner, [westBoundary(avenue.start), plazaEdge], ...wingCorner,
-    ...bank, wallEnd, lawnJoin, ...perimeter,
+    [east, 0], westCorner, [westBoundary(avenue.start), plazaEdge], ...wingCorner,
+    ...bank, wallEnd, ...rearLawn, ...perimeter,
   ], bed, courtRoadY)
   // 阶前铺装独立嵌入，避免菱纹随通用地砖重复到侧院和楼后。
   const inlayEdge = 14
-  const verge: Point[] = [[70, 49], [51, 62], [47, 69], [47, southEdge]]
+  const verge: Point[] = [[70, 49], [51, 62], [47, 69], edge[0]]
   b.slab('paving', [
     [westEdge, plazaEdge], [-inlayEdge, plazaEdge], [-inlayEdge, 0],
     [inlayEdge, 0], [inlayEdge, plazaEdge], ...wingCorner,
     ...bank.slice(0, 8), ...verge, ...edge.slice(1),
   ], -0.12, 0)
-  b.slab('grass', [...bank.slice(7), wallEnd, lawnJoin, edge[0], ...verge.slice().reverse()], -0.12, 0)
+  // 馆后路只转向东门大道，旧横向车道并回草坪。转弯和内侧路缘用同一条圆弧。
+  const turn: Point[] = Array.from({length:8},(_,i)=>{
+    const a=i*Math.PI/16
+    return [42+8*Math.cos(a),84-8*Math.sin(a)]
+  })
+  b.slab('grass', [...bank.slice(7), wallEnd, ...rearLawn, ...turn.slice(1), ...verge.toReversed()], courtRoadY, 0)
   b.box(b.pixel ? 'plazaInlay' : 'paving', 0, -0.06, plazaEdge / 2, 2 * inlayEdge, 0.12, -plazaEdge)
-  b.slab('grass', [...outer, [w, 0], ...perimeter.reverse()], -0.12, 0)
+  const right = [...turn, ...edge]
   const curb = 0.28
-  b.slab('stone', [...edge, ...offsetRoad(edge, curb).reverse()], -0.12, 0.055)
-  b.slab('stone', [...outer, ...offsetRoad(edge, roadWidth - curb).reverse()], -0.12, 0.055)
+  b.slab('stone', [...right, ...offsetRoad(right, curb).reverse()], courtRoadY, 0.055)
+  alumniCourt(b)
   willow(b,71,0,52.5)
   waterfront(b)
   lake(b)
@@ -208,7 +219,7 @@ function garden(b: ModelBuilder) {
   ], bed, walkY)
   const landing = lakesideGarden(b)
   b.slab('grass', [
-    [halfPath,n], ...ringSides.east.toReversed(), ...northVerge.slice(1), ...lawnEdge, ...eastBoundary, ...parkShore, ...inlet.slice(0,3),
+    [halfPath,n], ...ringSides.east.toReversed(), ...northVerge.slice(1), ...lawnEdge, ...shoreEdge, ...parkShore, ...inlet.slice(0,3),
     ...landing, [15,plazaEdge], [halfPath, plazaEdge],
   ], bed, walkY)
 
@@ -262,9 +273,7 @@ function garden(b: ModelBuilder) {
     b.box('grass', x, 0.13, z, 1.8, 0.05, 1.8)
     tree(b, x, 0.15, z, 0.92)
   }
-  for (const x of [-61, -51, -42, -33, -23, -13, 5, 15, 25, 34, 44]) {
-    tree(b, x, 0, (southEdge + roadWidth + field.s) / 2, 1.1 + 0.18 * Math.cos(x))
-  }
+  for (const x of [54,63,72,81]) tree(b,x,0,81+1.3*Math.sin(x),1.05+0.18*Math.cos(x))
   tree(b,57,walkY,-38,0.85)
 }
 
@@ -274,8 +283,13 @@ export function grounds(b: ModelBuilder) {
   promenade(b)
   roundabout(b)
   northCampus(b)
+  northwest(b,westRim)
   garden(b)
   eastCampus(b)
+  lakeRoad(b)
+  eastGate(b)
+  cityStreet(b)
+  overpass(b)
   hallGarden(b)
   for (const { x, z } of [...pathLamps,...ringLamps]) lamp(b, x, z)
   for (const { x, z } of gateLamps) lamp(b, x, z, 0.15)

@@ -3,18 +3,21 @@ import type { ModelBuilder } from './model'
 import type { Finish } from './pixelTiles'
 
 // 25、26、28：车位面对中央通道，入口、岔口和楼北台阶前不停车。
-function parkedCar(b:ModelBuilder, x:number,z:number,body:Finish) {
-  b.box('shadow',x,y+0.13,z,1.69,0.13,4.05)
-  b.box(body,x,y+0.61,z,1.92,0.6,4.48)
-  b.box('darkGlass',x,y+1.1,z-0.12,1.68,0.53,2.65)
-  b.box(body,x,y+1.41,z-0.12,1.61,0.15,2.58)
-  for(const s of [-1,1]){
-    for(const u of [-1,1]){
-      b.box('shadow',x+s*0.88,y+0.31,z+u*1.44,0.28,0.6,0.65)
-      b.box('roof',x+s*1.028,y+0.3,z+u*1.44,0.025,0.28,0.27)
-      b.box(b.pixel && u<0?'cafeRed':'trim',x+s*0.64,y+0.7,z+u*2.24,0.48,0.21,0.06)
+export function parkedCar(b:ModelBuilder, x:number,z:number,body:Finish,base=y,yaw=0) {
+  const c=Math.cos(yaw), s=Math.sin(yaw)
+  const part=(f:Finish,u:number,h:number,v:number,w:number,height:number,d:number)=>
+    b.box(f,x+c*u+s*v,base+h,z-s*u+c*v,w,height,d,yaw)
+  part('shadow',0,0.13,0,1.69,0.13,4.05)
+  part(body,0,0.61,0,1.92,0.6,4.48)
+  part('darkGlass',0,1.1,-0.12,1.68,0.53,2.65)
+  part(body,0,1.41,-0.12,1.61,0.15,2.58)
+  for(const side of [-1,1]){
+    for(const end of [-1,1]){
+      part('shadow',side*0.88,0.31,end*1.44,0.28,0.6,0.65)
+      part('roof',side*1.028,0.3,end*1.44,0.025,0.28,0.27)
+      part(b.pixel && end<0?'cafeRed':'trim',side*0.64,0.7,end*2.24,0.48,0.21,0.06)
     }
-    b.box(body,x+s*0.85,y+1.14,z-0.32,0.05,0.48,0.096)
+    part(body,side*0.85,1.14,-0.32,0.05,0.48,0.096)
   }
 }
 // 07、15、16、21、72。停车带留出进出校和收发室的通路，车身有小幅错位。

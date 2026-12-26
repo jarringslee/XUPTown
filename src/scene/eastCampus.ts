@@ -1,19 +1,19 @@
 import { cedar, groveTree, tree } from './grove'
 import { courtY } from './fanPlaza'
-import { eastCorner, eastEdge, forestEdge, gardenWalkLength, gardenWalkPoint, groundBed, walkY, type PlanPoint as P } from './layout'
-import { outer } from './northCampus'
+import { eastCorner, eastEdge, gardenWalkLength, gardenWalkPoint, groundBed, walkY, type PlanPoint as P } from './layout'
+import { nextBend, outer, roadJoin } from './northCampus'
 import { forestPath } from './forestPath'
 import type { ModelBuilder } from './model'
 
 const roadY = walkY-0.15
 const brickY = courtY+0.01
 // 以靠大活一侧的步道内缘为基准，起点复用转盘东口最后一段，终点留给湖东环道。
-const verge: P[] = [outer.at(-1)!,[144,-215],[151,-208],[158,-196],[165,-176],
+const verge: P[] = [outer.at(-1)!,nextBend,[151,-208],[158,-196],[165,-176],
   [168.5,-155],[170,-132],[170,-103],[170,-78],[170,-54],[170,-32]]
-export const lawnEdge: P[] = [...verge.slice(1),forestEdge.at(-1)!]
+export const lawnEdge: P[] = verge.slice(1)
 function offset(d:number): P[] {
   return verge.map(([x,z],i)=>{
-    if(!i)return [x,z-d]
+    if(!i)return roadJoin(d)
     const [a,c]=verge[i-1], [u,v]=verge[i+1]??verge[i]
     const k=d/Math.hypot(u-a,v-c)
     return [x+(v-c)*k,z-(u-a)*k]
@@ -23,9 +23,9 @@ function offset(d:number): P[] {
 function ringRoad(b:ModelBuilder){
   const curb=b.pixel?'brass':'stone'
   // 原地台的东边缘现在位于草坪内部，车道只铺到共用接缝。
-  b.slab('road',[verge[0],eastCorner,...forestEdge,...verge.slice(1).reverse()],groundBed,roadY)
+  b.slab('road',[verge[0],roadJoin(14),eastCorner,[eastEdge,-32],...verge.slice(1).reverse()],groundBed,roadY)
   const east=offset(14)
-  b.slab('grass',[...east,[eastEdge,-32],eastCorner,[196,-230.9],[151,-228.9]],roadY,walkY)
+  b.slab('grass',[...east,[eastEdge,-32],eastCorner],roadY,walkY)
   const middle=offset(7)
   for(let i=1;i<middle.length;i++){
     const [x,z]=middle[i-1], [u,v]=middle[i]
@@ -59,9 +59,10 @@ function ringRoad(b:ModelBuilder){
     }
   }
   // 04、05 和 41：砖路与大活东通道分别对着两组过街线。
+  const [cx,cz]=roadJoin(7), [u,v]=roadJoin(8)
   for(let i=-4;i<=4;i++){
     b.box('trim',177+i*0.93,roadY+0.013,-74,0.45,0.026,3.76)
-    b.box('trim',137.7+i*0.4,roadY+0.013,-226.45-i*0.86,3.55,0.026,0.45,-0.49)
+    b.box('trim',cx+i*(u-cx)*0.93,roadY+0.013,cz+i*(v-cz)*0.93,3.55,0.026,0.45,-Math.atan2(u-cx,cz-v))
   }
 }
 

@@ -12,7 +12,7 @@ function curvedWalk(b: ModelBuilder) {
   const stair = (platformY-walkwayY)/3
   const levels = inner.map((_,i)=>Math.max(0,3-i)*stair+walkwayY)
   // 石墙背面延续馆侧草地标高，低矮绿篱在弧道转入树林前收住。
-  b.slab('grass',[...outer.slice(0,7),lawnJoin],walkY,0)
+  b.slab('grass',[outer[0],...outer.slice(2,7),lawnJoin],walkY,0)
   for (const i of [3,4,5]) {
     const [x,z] = outer[i], [u,v] = outer[i+1]
     b.panel('foliage',x,z+0.64,u,v+0.64,0,0.47,0.74)
@@ -118,7 +118,7 @@ export function lake(b: ModelBuilder) {
     b.box('stone',x,walkY+0.052,z,0.62,0.104,1.36,yaw+0.08*Math.sin(i))
   }
   bench(b,137.2,7.8,-Math.PI/2+0.05)
-  bench(b,117,49.3,-0.59)
+  bench(b,116,50.3,-0.59)
   bankPlanting(b)
 }
 
@@ -157,15 +157,15 @@ function palm(b: ModelBuilder, x: number, z: number, height: number) {
 
 function bankPlanting(b: ModelBuilder) {
   for (const [x,z] of [[64,-38.8],[72,-40.3],[80,-41.1],[89,-39.9],[110,-38],[120,-41.4],
-    [129,-42.1],[139.4,10.7],[138,24.5],[120,49]]) willow(b,x,walkY,z,true)
+    [129,-42.1],[139.4,10.7],[138,24.5],[119.6,47.8]]) willow(b,x,walkY,z,true)
   for (const [x,z] of [[114,-29],[117.4,-27.6],[111,-30.8],[142,4.8]]) palm(b,x,z,3.9+0.65*Math.sin(x))
   for (const [x,z,size] of [
     [136,-42,1.1],[145,-47.3,1.3],[157,-44,1.17],[164,-37,1.39],[166,-28,1.1],[162,-15,1.32],
     [154,-7,1.13],[147,-5,1.28],[158,1,1.05],[149,8,1.17],[141,15,1.31],[133,35,1.13],
-    [125,46,1.3],[111,55,1.11],[100,57,1.28],[93,58,0.92],
+    [125.5,43.9,1.13],[111,52.9,1.04],[100,57,1.28],[93,58,0.92],
   ]) groveTree(b,x,walkY,z,size)
   for (const [x,z,s] of [[151,-48.5,0.86],[168,-21,0.89],[153,11,0.92],[142,29,1.1],
-    [131,40,0.85],[112,59,0.85],[124,52,0.99],[159,-39,0.76]]) tree(b,x,walkY,z,s)
+    [131,40,0.85],[100,56,0.85],[122,65.4,0.99],[159,-39,0.76]]) tree(b,x,walkY,z,s)
   for (const [x,z] of [[145,9],[150,12],[142,18],[131,39],[116,53],[123,-37],[157,-12],
     [163,-35],[164,-19],[147,-48],[139,-46],[108,57],[95,57.6]]) {
     for (let j=0; j<3; j++) {

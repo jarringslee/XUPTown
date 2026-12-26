@@ -5,8 +5,11 @@ import {
 import { lobbyGlass, nightGlass, nightLobby, rainGlass, skyGlass, snowGlass } from './pixelGlass'
 import { snowGrain, snowShader } from './pixelSnow'
 import { coverShader, drift } from './weatherCover'
-import { avenue, bridge, forestWalk, lakeArc, lampHeight, main, ring, sceneLamps } from './layout'
+import { avenue, bridge, eastSite, forestWalk, lakeArc, lampHeight, main, ring, sceneLamps } from './layout'
 import { dx, dz, length as bridgeLength, water } from './lakePlan'
+import { courtLamps } from './alumniCourt'
+import { northwestLights } from './northParking'
+import { officeLamps } from './offices'
 
 const side = 256
 const density = 8
@@ -98,6 +101,7 @@ const tiles = {
   brass: (_x,y,n) => y%5===0 ? 0xffdc77 : n%7 ? 0xd69844 : 0xecaf58,
   stone: masonry(16, 8, [0xc2a798, 0xdcc7b2, 0xe4ceb3, 0xe2cab6], 0xbda395, 0xf0dbc2),
   paving,
+  squarePavers: masonry(6,6,[0xd1c4ac,0xc1b6a3,0xc9beab,0xd4c9b7,0xc9bca7],0xab9f8c,0xe8dbc5),
   bankBrick: grayBrick,
   pathLight: (_x,_y,n) => n%5 ? 0xb2a790 : 0xd6c5a3,
   forestFloor: (x,y,n) => {
@@ -185,6 +189,10 @@ const tiles = {
   nosing: (x, _y, n) => x % 16 && n % 13 ? 0xffebc6 : 0xeacfb4,
   cascade: (x, y, n) => x % 16 === 0 ? 0x9e5c50 : n % 11 === 0 ? 0xd4835f : y % 4 ? 0xbd684e : 0xe89a68,
   seam: () => 0xab8f87,
+  concrete: (x,y,n) => {
+    if (x%32===0 || y%32===0) return 0x9b9e9e
+    return n%19===0 ? 0xc0c0b6 : n%27===0 ? 0xa7aba9 : 0xb2b5b1
+  },
   road: (_x, _y, n) => n % 19 === 0 ? 0x7486a0 : n % 27 === 0 ? 0x97a6b4 : 0x8394a8,
   grass: (x, y, n) => {
     if (n % 83 === 0) return 0xcee06e
@@ -284,6 +292,9 @@ export function makePixelMaterial() {
     shader.uniforms.isSnowing = snowing
     shader.uniforms.weatherCover = cover
     shader.uniforms.lamps = { value: sceneLamps.map(({ x, z }) => new Vector3(x, lampHeight, z)) }
+    shader.uniforms.courtLamps = { value: courtLamps.map(({ x, y, z }) => new Vector3(x, y, z)) }
+    shader.uniforms.nwLamps = { value: northwestLights.map(([x,z]) => new Vector3(x,6.01,z)) }
+    shader.uniforms.arcLamps = { value: officeLamps.map(({ x, y, z }) => new Vector3(x, y, z)) }
     // 六种环境共用纹理数组。vSite 是建模时的场地坐标。
     const shared = `
       uniform bool isNight, isRaining, isSnowing;
@@ -313,6 +324,9 @@ export function makePixelMaterial() {
       uniform highp sampler2DArray tiles;
       uniform highp sampler2D weatherCover;
       uniform vec3 lamps[${sceneLamps.length}];
+      uniform vec3 courtLamps[${courtLamps.length}];
+      uniform vec3 nwLamps[${northwestLights.length}];
+      uniform vec3 arcLamps[${officeLamps.length}];
       ${coverShader}
       // 与白模共用桥轴。沿桥和横桥距离同时用于桥影和桥边积雪。
       vec2 bridgeCoords(vec2 p) {
@@ -366,11 +380,11 @@ export function makePixelMaterial() {
       }
       // 低位灯槽只影响林道附近。横向亮边、石面反光与树干上的光随同一排灯衰减。
       vec3 pathGlow(vec3 p, vec3 albedo) {
-        float d = ${forestWalk.start.toFixed(2)} - p.z;
+        float d = ${eastSite.schoolZ.toFixed(2)} - p.z;
         float x = p.x - ${forestWalk.x.toFixed(2)};
-        if (abs(x)>8. || d<0. || d>${(forestWalk.start-forestWalk.end+2).toFixed(2)} || p.y>5.) return vec3(0.);
+        if (abs(x)>8. || d<0. || d>${(eastSite.schoolZ-forestWalk.end+2).toFixed(2)} || p.y>5.) return vec3(0.);
         float pitch = ${forestWalk.pitch.toFixed(2)};
-        float lastLight = ${(Math.floor((forestWalk.start-forestWalk.end)/forestWalk.pitch)).toFixed(1)};
+        float lastLight = ${(Math.floor((eastSite.schoolZ-forestWalk.end)/forestWalk.pitch)).toFixed(1)};
         float dz = d - clamp(floor(d/pitch+0.5),1.,lastLight)*pitch;
         float floorLight = spill(vec3(x/2.45, (p.y+0.4)/1.9, dz/1.54));
         float edge = 1.-smoothstep(0.0,0.45,abs(dz));
@@ -390,6 +404,33 @@ export function makePixelMaterial() {
         for (int i = 0; i < ${sceneLamps.length}; ++i) {
           vec3 d = p - lamps[i];
           light += spill(d / vec3(9.0, 13.0, 9.0)) + 0.55 * spill(d / 3.0);
+        }
+        if (p.x < -78. && p.z < -259. && p.y < 15.) {
+          for (int i=0;i<${northwestLights.length};i++) {
+            light += 1.44 * spill((p-nwLamps[i]) / vec3(11., 12., 11.));
+          }
+        }
+        // 校友林的方灯和馆南路灯共用模型里的灯位。
+        if (p.z > -4. && p.z < 122. && p.x < 36. && p.y < 14.) {
+          for (int i=0;i<${courtLamps.length};i++) {
+            light += 1.37 * spill((p-courtLamps[i]) / vec3(8.8, 11., 8.8));
+          }
+        }
+        // 只在楼南平台附近计算矮柱灯的光斑，亮部跟随石阶弧线。
+        if (p.z > -334. && p.z < -310. && p.x > 106. && p.x < 167. && p.y < 7.) {
+          for (int i=0;i<${officeLamps.length};i++) {
+            light += 1.32 * spill((p-arcLamps[i]) / vec3(4.1, 5., 4.1));
+          }
+        }
+        // 门房和跨路段只有局部照明，林口仍由石板灯槽主导。
+        light += 0.87 * spill((p-vec3(198., 2.8, 114.)) / vec3(12., 6., 11.));
+        light += 0.54 * spill((p-vec3(236., 7.1, 68.)) / vec3(29., 5., 9.));
+        if (p.x > 202. && p.x < 270. && p.z > -390. && p.z < 111.) {
+          float nearest = clamp(floor((p.z+386.)/32.+0.5),0.,15.);
+          if (nearest!=14.) {
+            vec3 pole = vec3(abs(p.x-236.)-12.35, p.y-8.87, p.z+386.-nearest*32.);
+            light += 0.92 * spill(pole / vec3(10.,14.,12.));
+          }
         }
         vec3 lobby = p - vec3(0.0, ${(main.landing + 1).toFixed(2)}, ${main.front.toFixed(2)});
         light += 0.94 * spill(lobby / vec3(14.0, 5.0, 13.0));
@@ -533,8 +574,8 @@ export function makePixelMaterial() {
             || layer == ${layerIndex.pebbles}.0 || layer == ${layerIndex.forestStone}.0
             || layer == ${layerIndex.fanInlay}.0 || layer == ${layerIndex.hallBrick}.0 || layer == ${layerIndex.bankBrick}.0
             || layer == ${layerIndex.hallRoof}.0
-            || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0 || layer == ${layerIndex.brickWalk}.0
-            || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0 || layer == ${layerIndex.metroStone}.0
+            || layer == ${layerIndex.walkInlay}.0 || layer == ${layerIndex.road}.0 || layer == ${layerIndex.concrete}.0 || layer == ${layerIndex.brickWalk}.0
+            || layer == ${layerIndex.squarePavers}.0 || layer == ${layerIndex.steps}.0 || layer == ${layerIndex.stone}.0 || layer == ${layerIndex.metroStone}.0
             || layer == ${layerIndex.roof}.0 || layer == ${layerIndex.water}.0 || layer == ${layerIndex.deck}.0;
           if (vUp > 0.9 && stone) outgoingLight = wetSurface(outgoingLight, eye,
             layer == ${layerIndex.roof}.0 || layer == ${layerIndex.hallRoof}.0);

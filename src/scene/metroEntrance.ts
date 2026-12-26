@@ -1,11 +1,12 @@
-import { walkY, yardY, type PlanPoint } from './layout'
+import { westCornerPost, westGateX, brickCorner, walkY, yardY, type PlanPoint } from './layout'
 import type { ModelBuilder } from './model'
 
 // 红砖柱沿折线转角排布。站房、平台、台阶全部在栏外，停车场留在南侧。
-function perimeter(b: ModelBuilder, points: PlanPoint[]) {
+function perimeter(b: ModelBuilder, points: PlanPoint[], endAtGate=false) {
   const brick = b.pixel ? 'officeBrick' : 'stone'
   const base = yardY - 0.04
   points.forEach(([x,z],i) => {
+    if(endAtGate && i===points.length-1)return
     const [u,v] = points[i+1] ?? [x+1,z]
     const n = Math.ceil(Math.hypot(u-x,v-z)/5)
     const dx = (u-x)/n, dz = (v-z)/n
@@ -28,10 +29,25 @@ function perimeter(b: ModelBuilder, points: PlanPoint[]) {
 }
 
 export function metroEntrance(b: ModelBuilder) {
-  const edge = -399.62, rear = -394.96
-  perimeter(b,[[-116,edge],[-46,edge],[-46,-385],[-44,-385]])
+  const edge = westCornerPost[1], rear = -394.96
+  // 招待所对面 012，砖墙中留一扇对开的黑铁门。
+  const left=westGateX-3.4, right=westGateX+3.4
+  perimeter(b,[westCornerPost,[left,edge]],true)
+  for(const x of [left,right]){
+    b.box('stone',x,walkY+1.48,edge,0.86,3.11,0.86)
+    b.box('roof',x,walkY+3.02,edge,1.04,0.18,1.04)
+  }
+  for(const side of [-1,1]){
+    const x=westGateX+1.51*side
+    for(const h of [0.19,0.79,2.26])b.box('metal',x,walkY+h,edge,3.02,0.105,0.11)
+    for(let i=0;i<14;i++){
+      const h=2.48+0.29*Math.cos(i*Math.PI/27)
+      b.box('metal',westGateX+side*(0.06+0.216*i),walkY+h/2,edge,i===0?0.1:0.053,h,0.085)
+    }
+  }
+  perimeter(b,[[right,edge],[-46,edge],[-46,-385],[-44,-385]])
   perimeter(b,[[53.8,-393.8],[54,edge],[102,edge],[102,rear],[135,rear],[135,edge],
-    [185,edge],[188,-393],[198.5,-229]])
+    [185,edge],brickCorner])
 
   // 69、70：入口朝西，平台的北面才是通往街道的台阶。
   const granite = b.pixel ? 'metroStone' : 'stone'
