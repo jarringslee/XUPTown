@@ -138,7 +138,7 @@ function bench(b: ModelBuilder, x: number, z: number, angle: number) {
 }
 
 // 湖 006、009 中的棕榈状树形。扇叶横向展开，外圈向下折。
-function palm(b: ModelBuilder, x: number, z: number, height: number) {
+export function palm(b: ModelBuilder, x: number, z: number, height: number) {
   b.cylinder('bark',x,walkY+height/2,z,0.21,0.15,height,8)
   const y = walkY+height
   for (let i=0; i<11; i++) {

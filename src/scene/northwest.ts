@@ -33,8 +33,8 @@ function paths(b:ModelBuilder,pts:P[],width:number,base=turf) {
 
 function site(b:ModelBuilder,rim:P[]){
   const [cx,cz]=westCornerPost
-  b.slab(b.pixel?'concrete':'road',[...rim.slice(1,-1),[-108,cz],[-108,-395],
-    at(1,15.6),at(59,15.6),[-89,-315],[-97,-308]],walkY-0.15,yardY)
+  b.slab(b.pixel?'concrete':'road',[...rim.slice(0,-1),[-108,cz],[-108,-395],
+    at(1,15.6),at(59,15.6),[-89,-315]],walkY-0.15,yardY)
   // 西北角铁栏外到地台边缘。北侧红砖柱及铁门与北门沿街围栏一次生成。
   b.slab('grass',[rim.at(-2)!,westCornerPost,westFenceEnd,rim.at(-3)!],yardY,walkY)
   ironFence(b,westCornerPost,westFenceEnd,true)
@@ -79,8 +79,6 @@ function site(b:ModelBuilder,rim:P[]){
   border(b,[...island,island[0]],false)
   b.slab('grass',triangle,yardY,turf)
   border(b,triangle,false)
-  // 教学楼一侧先收在路缘，不穿过空白地块。
-  border(b,rim.slice(7,10),false)
   for(const [x,z] of [[-267,-339],[-225,-336],[-152,-362],[-262,-314],[-256,-266],[-217.1,-286]]){
     b.box('metal',x,yardY+0.008,z,0.56,0.016,0.84)
     for(let i=-2;i<=2;i++)b.box('shadow',x+0.092*i,yardY+0.021,z,0.054,0.014,0.71)

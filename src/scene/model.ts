@@ -19,6 +19,7 @@ type Point = [number, number]
 const colors = new Map(Object.entries(palette).map(([name, hex]) => [name, new Color(hex)]))
 const plants = new Set<Finish>(['bark', 'limewash', 'foliage', 'leaf', 'leafSun', 'flowerWhite', 'flowerPink', 'flowerGold'])
 const box = new BoxGeometry()
+const wheelShape = new CylinderGeometry(0.26,0.26,0.172,8).rotateZ(Math.PI/2)
 const crown = new IcosahedronGeometry(1, 0)
 
 // 将静态构件的三角面写入同一顶点缓冲，保留每个面的法线和颜色。
@@ -159,6 +160,11 @@ export class ModelBuilder {
     this.matrix.makeTranslation(x, y, z)
     this.add(finish, geometry)
     geometry.dispose()
+  }
+
+  wheel(x:number,y:number,z:number,yaw:number) {
+    this.matrix.makeRotationY(yaw).setPosition(x,y,z)
+    this.add('shadow',wheelShape)
   }
 
   crown(finish: Finish, x: number, y: number, z: number, rx: number, ry: number, rz: number, seed: number,

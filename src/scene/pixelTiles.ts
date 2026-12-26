@@ -8,6 +8,7 @@ import { coverShader, drift } from './weatherCover'
 import { avenue, bridge, eastSite, forestWalk, lakeArc, lampHeight, main, ring, sceneLamps } from './layout'
 import { dx, dz, length as bridgeLength, water } from './lakePlan'
 import { courtLamps } from './alumniCourt'
+import { passageAxes, teachingAPath, teachingLights } from './teachingLayout'
 import { northwestLights } from './northParking'
 import { officeLamps } from './offices'
 
@@ -293,6 +294,13 @@ export function makePixelMaterial() {
     shader.uniforms.weatherCover = cover
     shader.uniforms.lamps = { value: sceneLamps.map(({ x, z }) => new Vector3(x, lampHeight, z)) }
     shader.uniforms.courtLamps = { value: courtLamps.map(({ x, y, z }) => new Vector3(x, y, z)) }
+    shader.uniforms.teachLamps = { value: [
+      ...teachingLights.map(([x,z]) => new Vector3(x,4.685,z)),
+      ...passageAxes.map(u => {
+        const [x,z]=teachingAPath[1].point(u,21)
+        return new Vector3(x,3,z)
+      }),
+    ] }
     shader.uniforms.nwLamps = { value: northwestLights.map(([x,z]) => new Vector3(x,6.01,z)) }
     shader.uniforms.arcLamps = { value: officeLamps.map(({ x, y, z }) => new Vector3(x, y, z)) }
     // 六种环境共用纹理数组。vSite 是建模时的场地坐标。
@@ -325,6 +333,7 @@ export function makePixelMaterial() {
       uniform highp sampler2D weatherCover;
       uniform vec3 lamps[${sceneLamps.length}];
       uniform vec3 courtLamps[${courtLamps.length}];
+      uniform vec3 teachLamps[${teachingLights.length + passageAxes.length}];
       uniform vec3 nwLamps[${northwestLights.length}];
       uniform vec3 arcLamps[${officeLamps.length}];
       ${coverShader}
@@ -408,6 +417,11 @@ export function makePixelMaterial() {
         if (p.x < -78. && p.z < -259. && p.y < 15.) {
           for (int i=0;i<${northwestLights.length};i++) {
             light += 1.44 * spill((p-nwLamps[i]) / vec3(11., 12., 11.));
+          }
+        }
+        if (p.x < -32. && p.x > -218. && p.z < -159. && p.z > -331. && p.y < 14.) {
+          for (int i=0;i<${teachingLights.length + passageAxes.length};i++) {
+            light += 1.42 * spill((p-teachLamps[i]) / vec3(10., 10., 10.));
           }
         }
         // 校友林的方灯和馆南路灯共用模型里的灯位。

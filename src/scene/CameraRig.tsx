@@ -3,11 +3,18 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { eastSite, forestWalk, gateZ, northEdge, ring, campusWest } from './layout'
+import { teachingAPath } from './teachingLayout'
 
-export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge' | 'ring' | 'gate' | 'garden' | 'forest' | 'trail' | 'eastGate' | 'overpass' | 'alumni' | 'south' | 'northwest'
+export type View = 'overview' | 'front' | 'west' | 'lake' | 'avenue' | 'activity' | 'bridge' | 'ring' | 'gate' | 'garden' | 'forest' | 'trail' | 'eastGate' | 'overpass' | 'alumni' | 'south' | 'northwest' | 'teaching' | 'courtyard'
 export type Request = { view: View; sequence: number }
 
+const axis=teachingAPath[1]
+const [courtX,courtZ]=axis.point(30,21)
+const [eyeX,eyeZ]=axis.point(10,21)
+
 const poses = {
+  teaching: { target: [-137, 8, -258], offset: [-96, 178, 99], width: 208, height: 119, portrait: 146 },
+  courtyard: { target: [courtX, 4, courtZ], offset: [eyeX-courtX, -2.37, eyeZ-courtZ], width: 38, height: 21, portrait: 20 },
   overview: { target: [-6, 7, 12], offset: [-83, 102, -164], width: 162, height: 104, portrait: 113 },
   front: { target: [-2.6, 12.4, 36], offset: [3, -8.4, -93], width: 136, height: 76, portrait: 82 },
   west: { target: [-29, 8, 16], offset: [-124, 57, -101], width: 108, height: 70, portrait: 76 },
@@ -33,7 +40,7 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
   const pose = poses[view]
   // 两种投影共用一种拖动和缩放尺度。透视对照时改变焦距，避免推镜头穿进楼体。
   const orbit = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1260)
-  const inside = view === 'forest' || view === 'trail'
+  const inside = view === 'forest' || view === 'trail' || view === 'courtyard'
   const camera = view === 'front' || inside ? new PerspectiveCamera(45, 1, 0.4, 650) : orbit
   Object.assign(camera, { manual: true })
   const nav = new MapControls(orbit, element)
@@ -41,6 +48,9 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
   const offset = new Vector3(...pose.offset)
   if (view === 'avenue' && element.clientHeight > element.clientWidth) {
     offset.set(55, 285, -211)
+  }
+  if (view === 'teaching' && element.clientHeight > element.clientWidth) {
+    offset.set(95, 180, 122)
   }
   if (view === 'northwest' && element.clientHeight > element.clientWidth) {
     offset.set(172, 202, 19)
@@ -67,7 +77,7 @@ function makeRig(view: View, element: HTMLCanvasElement, invalidate: () => void)
     orbit.position.add(shift)
     if (camera instanceof PerspectiveCamera) {
       direction.subVectors(orbit.position, nav.target).normalize()
-      // 正面机位在立面之外。林道用近距离透视，旋转时保持人在林内。
+      // 正面机位在立面之外。林道和内院保持近距离透视。
       const { x, y, z } = direction
       const clearance = 66*Math.abs(x) + 14*Math.abs(y) + 45*Math.abs(z)
         + 14*y + 28*z - nav.target.dot(direction)

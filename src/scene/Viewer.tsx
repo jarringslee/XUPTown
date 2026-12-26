@@ -24,6 +24,8 @@ const views = [
   ['alumni', '校友林', 'M2 20h20M7 20v-7m10 7v-6M7 3C5 3 2 8 2 11a5 5 0 0 0 10 0c0-3-3-8-5-8Zm7 5c1-2 2-3 3-3 2 0 5 5 5 7a5 5 0 0 1-8 4'],
   ['south', '馆南', 'M2 20h20M6 20v-4m12 4v-4M6 6l-4 10h8Zm12 0-4 10h8ZM4 4h16M12 4v8'],
   ['northwest', '西北角', 'M2 21h20M4 21V5h10v16M14 9h6v12M7 9h4m-4 4h4m-3 8v-4h2v4m7-8h1m-1 4h1'],
+  ['teaching', '教学楼', 'M2 20h20M4 20V8l8-5 8 5v12M3 9h18M7 12v5m10-5v5M10 20v-6h4v6'],
+  ['courtyard', '内院', 'M2 21V6h5v15m10 0V6h5v15M7 8h10M7 13h10M2 21h20M9 21l2-5h2l2 5'],
   ['gate', '北门', 'M2 21h20M4 21V10h5v11m6 0V8h5v13M16 8V3h3v5M3 10h7m4-2h7M9 14h6'],
 ] as const
 const weatherLabels = { clear: '晴', rain: '雨', snow: '雪' } as const

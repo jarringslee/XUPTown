@@ -11,6 +11,7 @@ import { overpass } from './overpass'
 import { alumniCourt } from './alumniCourt'
 import { hallGarden } from './hallGarden'
 import { northwest } from './northwest'
+import { teachingEdge, teachingSite } from './teachingSite'
 import { westRim, northCampus, outer as northVerge } from './northCampus'
 import { waterfront } from './waterfront'
 import { lake } from './lake'
@@ -35,9 +36,9 @@ const wingCorner: Point[] = [
 ]
 
 function plinth(b: ModelBuilder) {
-  const { n } = field
   const base: Point[] = [
-    [collegeSide(plazaEdge),plazaEdge], [westBoundary(avenue.start),plazaEdge], [westBoundary(-n),n], ...ringSides.west, ...westRim,
+    [collegeSide(plazaEdge),plazaEdge], [westBoundary(avenue.start),plazaEdge],
+    ...teachingEdge, ...westRim.slice(10),
     [eastSite.farEdge,northEdge], [eastSite.farEdge,eastSite.south], [40,eastSite.south],
     [collegeSide(librarySouth.farKerb),eastSite.south],
     [collegeSide(librarySouth.farKerb),librarySouth.farKerb],
@@ -284,6 +285,7 @@ export function grounds(b: ModelBuilder) {
   roundabout(b)
   northCampus(b)
   northwest(b,westRim)
+  teachingSite(b,[[westBoundary(-field.n),field.n],...ringSides.west,...westRim.slice(0,10)])
   garden(b)
   eastCampus(b)
   lakeRoad(b)

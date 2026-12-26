@@ -19,7 +19,7 @@ export function roadJoin(distance:number):P{
   return [x+dz*k,z-dx*k]
 }
 const curve:P[] = [[45.15,-263],[58,-261],[74,-255],[93,-246],[111,-236],[125,-231],roadJoin(7)]
-// 西缘沿教学楼前预留路口绕行，等 A、B 楼接入时沿同一条边续铺。
+// 北区和教学区在停车场出口及西侧岔口共用这条分界。
 export const westRim:P[] = [
   [-88,-302],[-106,-305],[-117,-315],[-132,-349],[-162,-337],[-202,-322],
   [-224,-318],[-228,-314],[-212,-285],[-194,-261],[-277,-261],
@@ -31,7 +31,7 @@ export const northBoundary:P[] = [
 ]
 
 // 绿地边沿同时决定人行道和行道树的留空。路缘向里退，转角使用两条偏移线的交点。
-function inset(points:P[],distance:number,closed=true) {
+export function inset(points:P[],distance:number,closed=true) {
   const winding = closed ? Math.sign(points.reduce((sum,[x,z],i)=>{
     const [u,v]=points[(i+1)%points.length]
     return sum+x*v-u*z

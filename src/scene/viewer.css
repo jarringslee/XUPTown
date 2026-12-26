@@ -138,7 +138,10 @@
   }
   & .time-switch div:first-child button[aria-pressed=true] { color: #ffe2a3; }
 }
-@media (max-width: 1580px), (pointer: coarse) { .hint { display: none; } }
+@media (max-width: 2460px) {
+  .hint { bottom: 4px; left: 50%; transform: translateX(-50%); }
+}
+@media (max-width: 1580px), (max-height: 470px), (pointer: coarse) { .hint { display: none; } }
 @media (max-width: 640px), (max-height: 470px) {
   .viewer { --edge: 10px; }
   .tools { gap: 0; padding: 4px; border-radius: 12px; }
@@ -187,19 +190,22 @@
   .time-switch { padding: 2px; }
   .time-switch button { height: 34px; }
 }
-@media (max-width: 1770px) {
+@media (max-width: 1960px) {
   .presets button[aria-pressed] { padding: 0 9px; gap: 5px; }
 }
-@media (max-width: 1370px) {
+@media (max-width: 1520px) {
   .presets button[aria-pressed] svg { display: none; }
 }
-@media (max-width: 990px) {
-  .presets button[aria-pressed] { padding: 0 clamp(1px, calc(2.65vw - 17.5px), 8px); }
+@media (max-width: 1100px) {
+  .presets button[aria-pressed] { padding: 0 clamp(2px, calc(2.3vw - 16px), 8px); }
 }
-@media (max-width: 735px) {
-  .presets { display: grid; grid-template-columns: repeat(6,1fr); width: min(96vw, 446px); padding: 4px; }
+@media (max-width: 805px) {
+  .presets { display: grid; grid-template-columns: repeat(5,1fr); width: min(96vw, 407px); padding: 4px; }
   .presets .rule { display: none; }
   .presets button[aria-pressed], .presets button[aria-label] { height: 35px; width: 100%; padding: 0 2px; }
+}
+@media (min-width: 540px) and (max-width: 805px) {
+  .presets { grid-template-columns: repeat(10,1fr); width: min(95vw, 688px); }
 }
 @media (max-width: 360px) {
   .tools button { width: 36px; }

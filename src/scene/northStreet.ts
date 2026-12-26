@@ -21,28 +21,29 @@ export function parkedCar(b:ModelBuilder, x:number,z:number,body:Finish,base=y,y
   }
 }
 // 07、15、16、21、72。停车带留出进出校和收发室的通路，车身有小幅错位。
-function bikeRow(b:ModelBuilder,x:number,z:number,base:number,count:number,dir:number) {
+export function bikeRow(b:ModelBuilder,x:number,z:number,base:number,count:number,dir:number,yaw=0) {
+  const cs=Math.cos(yaw),sn=Math.sin(yaw)
+  const part=(f:Finish,u:number,h:number,v:number,w:number,height:number,d:number,turn=0)=>
+    b.box(f,x+cs*u+sn*v,h,z-sn*u+cs*v,w,height,d,yaw+turn)
   const paints:Finish[]=['enamel','sign','trim','metal','cafeRed','porcelain','roof','shadow']
   const silver=b.pixel?'steel':'roof'
   for(let i=0;i<count;i++){
-    const a=x+i*0.86, c=z+Math.sin(i*17+x)*0.29
+    const a=i*0.86, c=Math.sin(i*17+x)*0.29
     const paint=b.pixel?paints[(i*3+Math.floor(Math.abs(x)))%paints.length]:'metal'
     const nose=c+dir*0.55, back=c-dir*0.55
     for(const wheel of [nose,back]) {
-      const rim:[number,number][]=[]
-      for(let j=0;j<8;j++) rim.push([wheel+0.26*Math.cos(j*Math.PI/4),base+0.26+0.26*Math.sin(j*Math.PI/4)])
-      b.extrude('shadow',rim,a-0.086,a+0.086,'x')
-      b.box(silver,a,base+0.26,wheel,0.19,0.23,0.23)
+      b.wheel(x+cs*a+sn*wheel,base+0.26,z-sn*a+cs*wheel,yaw)
+      part(silver,a,base+0.26,wheel,0.19,0.23,0.23)
     }
-    b.box(paint,a,base+0.39,c,0.36,0.17,1.16)
-    b.box(paint,a,base+0.57,c-dir*0.3,0.45,0.34,0.65)
-    b.box('shadow',a,base+0.8,c-dir*0.25,0.48,0.15,0.73)
+    part(paint,a,base+0.39,c,0.36,0.17,1.16)
+    part(paint,a,base+0.57,c-dir*0.3,0.45,0.34,0.65)
+    part('shadow',a,base+0.8,c-dir*0.25,0.48,0.15,0.73)
     const h=1.11+0.07*Math.sin(i)
-    b.box(paint,a,base+0.68,nose,0.39,0.54,0.18)
-    b.box(silver,a,base+1,nose,0.08,0.33,0.08)
-    b.box('metal',a,base+h,nose,0.71,0.078,0.09,Math.sin(i)*0.19)
-    b.box('trim',a,base+0.86,nose+0.115*dir,0.27,0.12,0.07)
-    if (i%3!==0) b.box(i%2?'metal':paint,a,base+0.91,back-dir*0.18,0.46,0.34,0.38)
+    part(paint,a,base+0.68,nose,0.39,0.54,0.18)
+    part(silver,a,base+1,nose,0.08,0.33,0.08)
+    part('metal',a,base+h,nose,0.71,0.078,0.09,Math.sin(i)*0.19)
+    part('trim',a,base+0.86,nose+0.115*dir,0.27,0.12,0.07)
+    if (i%3!==0) part(i%2?'metal':paint,a,base+0.91,back-dir*0.18,0.46,0.34,0.38)
   }
 }
 
